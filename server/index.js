@@ -99,6 +99,30 @@ async function discoverTerraformRoots(rootDir, currentDir = rootDir, results = [
 }
 
 /**
+ * GET /api/system/pick-folder
+ * Opens native OS folder picker (macOS Finder) and returns selected absolute path.
+ */
+app.get('/api/system/pick-folder', async (_req, res) => {
+  try {
+    if (process.platform === 'darwin') {
+      const { stdout } = await execFileAsync('osascript', [
+        '-e',
+        'POSIX path of (choose folder with prompt "Select Terraform Project Folder")',
+      ]);
+      const selected = stdout.trim().replace(/\/+$/, '') || '/';
+      return res.json({ path: selected });
+    }
+    return res.status(400).json({ error: 'Native folder picker is supported on macOS; please paste the folder path.' });
+  } catch (err) {
+    // User cancelled dialog (-128)
+    if (String(err?.message || '').includes('-128') || String(err?.stderr || '').includes('-128')) {
+      return res.json({ cancelled: true, path: null });
+    }
+    return res.status(500).json({ error: err.message || 'Failed to open folder picker' });
+  }
+});
+
+/**
  * POST /api/source/scan
  * Body: { mode: 'local' | 'github', pathOrUrl: string, branch?: string }
  */
