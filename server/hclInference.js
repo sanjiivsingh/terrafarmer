@@ -72,7 +72,7 @@ function extractLoopItemFields(rawText, varName) {
   const forEachRe = new RegExp(`for_each\\s*=\\s*var\\.${varName}\\b`, 'g');
   let fm;
   while ((fm = forEachRe.exec(rawText)) !== null) {
-    const windowText = rawText.slice(fm.index, fm.index + 1500);
+    const windowText = rawText.slice(fm.index, fm.index + 2000);
     const eachRe = /\beach\.value\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
     let em;
     while ((em = eachRe.exec(windowText)) !== null) {
@@ -81,6 +81,54 @@ function extractLoopItemFields(rawText, varName) {
   }
 
   return Array.from(fields);
+}
+
+/**
+ * Detect `dynamic "<block>" { for_each = each.value.<field> ... content { ... <block>.value.<subField> } }`
+ * inside a `for_each = var.<varName>` block, or `dynamic "<block>" { for_each = var.<varName> ... }`.
+ */
+function extractDynamicBlockFields(rawText, varName) {
+  const dynamicNested = new Map(); // fieldName -> Set(subFields)
+  const escaped = varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  // Case A: dynamic "<blk>" { for_each = each.value.<field> ... content { <blk>.value.<subField> } }
+  const forEachRe = new RegExp(`for_each\\s*=\\s*var\\.${escaped}\\b`, 'g');
+  let fm;
+  while ((fm = forEachRe.exec(rawText)) !== null) {
+    const windowText = rawText.slice(fm.index, fm.index + 2500);
+    const dynRe = /dynamic\s+"([A-Za-z_][A-Za-z0-9_]*)"\s*\{[\s\S]{0,400}?for_each\s*=\s*each\.value\.([A-Za-z_][A-Za-z0-9_]*)/g;
+    let dm;
+    while ((dm = dynRe.exec(windowText)) !== null) {
+      const blockName = dm[1];
+      const fieldName = dm[2];
+      const dynWindow = windowText.slice(dm.index, dm.index + 1200);
+      const valRe = new RegExp(`\\b${blockName}\\.value\\.([A-Za-z_][A-Za-z0-9_]*)\\b`, 'g');
+      if (!dynamicNested.has(fieldName)) dynamicNested.set(fieldName, new Set());
+      let vm;
+      while ((vm = valRe.exec(dynWindow)) !== null) {
+        dynamicNested.get(fieldName).add(vm[1]);
+      }
+    }
+  }
+
+  // Case B: direct dynamic "<blk>" { for_each = var.<varName> ... <blk>.value.<subField> }
+  const directDynRe = new RegExp(
+    `dynamic\\s+"([A-Za-z_][A-Za-z0-9_]*)"\\s*\\{[\\s\\S]{0,400}?for_each\\s*=\\s*var\\.${escaped}\\b`,
+    'g'
+  );
+  const directSubFields = new Set();
+  let ddm;
+  while ((ddm = directDynRe.exec(rawText)) !== null) {
+    const blockName = ddm[1];
+    const dynWindow = rawText.slice(ddm.index, ddm.index + 1200);
+    const valRe = new RegExp(`\\b${blockName}\\.value\\.([A-Za-z_][A-Za-z0-9_]*)\\b`, 'g');
+    let vm;
+    while ((vm = valRe.exec(dynWindow)) !== null) {
+      directSubFields.add(vm[1]);
+    }
+  }
+
+  return { dynamicNested, directSubFields: Array.from(directSubFields) };
 }
 
 /**
@@ -99,6 +147,27 @@ function inferFromRawUsage(varName, rawText) {
   }
 
   // 2. for k, v in var.x or for_each = var.x -> map(object({...}))
+  const { dynamicNested, directSubFields } = extractDynamicBlockFields(rawText, varName);
+  if (directSubFields.length > 0) {
+    return {
+      typeNode: {
+        kind: 'map',
+        elem: {
+          kind: 'object',
+          fields: directSubFields.map((fname) => ({
+            name: fname,
+            required: true,
+            hasDefault: false,
+            defaultValue: undefined,
+            typeNode: inferFieldTypeNode(fname),
+          })),
+        },
+      },
+      typeRaw: `map(object({ ${directSubFields.join(', ')} }))`,
+      reason: `Inferred from dynamic block attributes (${directSubFields.slice(0, 4).join(', ')})`,
+    };
+  }
+
   const loopFields = extractLoopItemFields(rawText, escaped);
   if (loopFields.length > 0) {
     return {
@@ -106,13 +175,37 @@ function inferFromRawUsage(varName, rawText) {
         kind: 'map',
         elem: {
           kind: 'object',
-          fields: loopFields.map((fname) => ({
-            name: fname,
-            required: true,
-            hasDefault: false,
-            defaultValue: undefined,
-            typeNode: inferFieldTypeNode(fname),
-          })),
+          fields: loopFields.map((fname) => {
+            if (dynamicNested.has(fname)) {
+              const subFields = Array.from(dynamicNested.get(fname));
+              return {
+                name: fname,
+                required: false,
+                hasDefault: false,
+                defaultValue: undefined,
+                typeNode: {
+                  kind: 'list',
+                  elem: {
+                    kind: 'object',
+                    fields: subFields.map((sf) => ({
+                      name: sf,
+                      required: true,
+                      hasDefault: false,
+                      defaultValue: undefined,
+                      typeNode: inferFieldTypeNode(sf),
+                    })),
+                  },
+                },
+              };
+            }
+            return {
+              name: fname,
+              required: true,
+              hasDefault: false,
+              defaultValue: undefined,
+              typeNode: inferFieldTypeNode(fname),
+            };
+          }),
         },
       },
       typeRaw: `map(object({ ${loopFields.join(', ')} }))`,

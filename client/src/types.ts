@@ -97,7 +97,7 @@ export interface InfraBlocks {
 export interface SchemaResponse {
   targetDir: string;
   relPath: string;
-  sourceMode: 'local' | 'github';
+  sourceMode: 'local' | 'github' | 'browser';
   hasTfvars: boolean;
   tfvarsFile: string | null;
   suggestedSavePath: string;

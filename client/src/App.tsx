@@ -30,7 +30,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { DiscoveredEnv, ProviderEntry, ScanResponse, SchemaResponse, TerraformVariable } from './types';
+import type { DiscoveredEnv, ProviderEntry, ScanResponse, SchemaResponse, TerraformVariable, TypeNode } from './types';
 import { FieldRenderer } from './components/FieldRenderer';
 import { ResourceIcon, StudioLogo } from './components/ResourceIcon';
 import { BackendEditor } from './components/BackendEditor';
@@ -154,6 +154,62 @@ export default function App() {
   // Schema override state
   const [schemaEditorVar, setSchemaEditorVar] = useState<string | null>(null);
   const [customTypeExpr, setCustomTypeExpr] = useState<string>('');
+
+  const updateTypeNodeAtPath = (node: TypeNode, path: string[], nextNode: TypeNode): TypeNode => {
+    if (path.length === 0) return nextNode;
+    const [head, ...rest] = path;
+    if (head === '__elem' && (node.kind === 'map' || node.kind === 'list') && node.elem) {
+      return { ...node, elem: updateTypeNodeAtPath(node.elem, rest, nextNode) };
+    }
+    if (node.kind === 'object' && node.fields) {
+      return {
+        ...node,
+        fields: node.fields.map((f) =>
+          f.name === head ? { ...f, typeNode: updateTypeNodeAtPath(f.typeNode, rest, nextNode) } : f
+        ),
+      };
+    }
+    return node;
+  };
+
+  const setNestedValueAtPath = (current: unknown, path: string[], nextLeafVal: unknown): unknown => {
+    if (path.length === 0) return nextLeafVal;
+    const [head, ...rest] = path;
+    if (head === '__elem') {
+      if (Array.isArray(current)) {
+        return current.map((item) => setNestedValueAtPath(item, rest, nextLeafVal));
+      }
+      if (current && typeof current === 'object') {
+        const updated: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(current as Record<string, unknown>)) {
+          updated[k] = setNestedValueAtPath(v, rest, nextLeafVal);
+        }
+        return updated;
+      }
+      return current;
+    }
+    const obj = (current && typeof current === 'object' && !Array.isArray(current) ? current : {}) as Record<string, unknown>;
+    return {
+      ...obj,
+      [head]: rest.length === 0 ? nextLeafVal : setNestedValueAtPath(obj[head], rest, nextLeafVal),
+    };
+  };
+
+  const handleNestedSchemaChange = (varName: string, path: string[], nextTypeNode: TypeNode, nextLeafVal: unknown) => {
+    setSchemaData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        variables: prev.variables.map((v) =>
+          v.name === varName ? { ...v, typeNode: updateTypeNodeAtPath(v.typeNode, path, nextTypeNode) } : v
+        ),
+      };
+    });
+    setValues((prev) => ({
+      ...prev,
+      [varName]: setNestedValueAtPath(prev[varName], path, nextLeafVal),
+    }));
+  };
 
   const handleOverrideSchema = async (varName: string, typeExpr: string) => {
     if (!schemaData || !typeExpr.trim()) return;
@@ -1552,6 +1608,9 @@ export default function App() {
                         typeNode={v.typeNode}
                         value={values[v.name]}
                         allValues={values}
+                        onSchemaChange={(path, nextNode, nextLeafVal) =>
+                          handleNestedSchemaChange(v.name, path, nextNode, nextLeafVal)
+                        }
                         hint={v.hint}
                         placeholder={v.placeholder}
                         suggestions={v.suggestions}
@@ -1770,6 +1829,11 @@ export default function App() {
                 <label htmlFor="save-path" className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
                   Save {activeFileName} Anywhere (Choose Folder or Path)
                 </label>
+                {schemaData.sourceMode === 'browser' && (
+                  <p className="text-[11px] text-amber-700 dark:text-yellow-300 bg-yellow-400/10 border border-yellow-400/30 rounded-lg px-2.5 py-1.5">
+                    Loaded from browser folder — click <strong>Download</strong> or <strong>Browse</strong> to save directly to your PC.
+                  </p>
+                )}
                 <div className="flex gap-2">
                   <input
                     id="save-path"
