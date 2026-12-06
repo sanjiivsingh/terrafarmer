@@ -587,48 +587,51 @@ export default function App() {
       </header>
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
-        {/* Premium Landing Hero (shown before first scan) */}
+        {/* Premium Theme-Aware Landing Hero (shown before first scan) */}
         {!scanResult && (
-          <section className="relative overflow-hidden rounded-3xl bg-zinc-950 text-white border border-zinc-800 shadow-2xl p-8 sm:p-10">
+          <section className="relative overflow-hidden rounded-3xl bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white border border-zinc-200 dark:border-zinc-800 shadow-xl p-8 sm:p-12 transition-colors">
             {/* Subtle Red & Yellow Glow */}
-            <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-red-600/20 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-yellow-400/15 blur-3xl" />
+            <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-red-500/15 dark:bg-red-600/20 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-yellow-400/20 dark:bg-yellow-400/15 blur-3xl" />
 
-            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7 flex flex-col gap-5">
-                <div className="flex items-center gap-3">
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div className="lg:col-span-7 flex flex-col gap-6">
+                <div className="flex items-center gap-3.5">
                   <StudioLogo className="w-16 h-16 shadow-xl shrink-0" />
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-wide uppercase">
-                    <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-bold tracking-wide uppercase">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-yellow-400" />
                     One Point Solutions for Terraform
                   </div>
                 </div>
 
-                <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-                  Stop Hand-Editing HCL.{' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-yellow-400 to-white">
+                <h2 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.12]">
+                  Stop Hand-Editing HCL.
+                  <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-amber-500 to-zinc-900 dark:from-red-500 dark:via-yellow-400 dark:to-white">
                     Ship Production Terraform Faster.
                   </span>
                 </h2>
 
-                <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  <strong className="text-white">TerrAPS</strong> is built to be your single control plane for
-                  configuring any Terraform repository—whether <code className="text-yellow-300">terraform.tfvars</code>{' '}
-                  already exists or you are starting fresh from <code className="text-yellow-300">variables.tf</code>.
-                  Scan a local folder or GitHub repo, fill dependency-ordered smart forms, configure remote state{' '}
-                  <code className="text-yellow-300">backend.tf</code> and <code className="text-yellow-300">required_providers</code>,
-                  and export clean HCL anywhere.
+                <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
+                  <strong className="text-zinc-950 dark:text-white">TerrAPS</strong> is your unified control plane for any Terraform repository—whether{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-red-600 dark:text-yellow-300 font-mono text-sm">terraform.tfvars</code>{' '}
+                  already exists or you start fresh from{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-red-600 dark:text-yellow-300 font-mono text-sm">variables.tf</code>.
+                  Generate dependency-ordered variables, configure{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-red-600 dark:text-yellow-300 font-mono text-sm">backend.tf</code>,
+                  and manage{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-red-600 dark:text-yellow-300 font-mono text-sm">required_providers</code>{' '}
+                  in seconds.
                 </p>
 
                 {/* Primary Action Links */}
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3.5 pt-2">
                   <button
                     type="button"
                     onClick={() => {
                       setSourceMode('local');
                       scannerInputRef.current?.focus();
                     }}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-sm font-bold shadow-lg shadow-red-600/25 transition cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-sm font-bold shadow-lg shadow-red-600/25 transition cursor-pointer"
                   >
                     <FolderOpen className="w-4 h-4" />
                     Scan Local Project
@@ -641,9 +644,9 @@ export default function App() {
                       setSourceMode('github');
                       scannerInputRef.current?.focus();
                     }}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-sm font-bold shadow-lg transition cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-sm font-bold shadow-lg transition cursor-pointer"
                   >
-                    <GitBranch className="w-4 h-4 text-red-600" />
+                    <GitBranch className="w-4 h-4 text-red-400 dark:text-red-600" />
                     Import GitHub Repo
                   </button>
 
@@ -655,7 +658,7 @@ export default function App() {
                       setGithubUrl(u);
                       scanSource('github', u, '');
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 text-sm font-bold transition cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 text-sm font-bold shadow-md transition cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" />
                     Launch Live Demo (NextOps)
@@ -664,39 +667,39 @@ export default function App() {
               </div>
 
               {/* 3 Deliverable Feature Cards */}
-              <div className="lg:col-span-5 grid grid-cols-1 gap-3.5">
-                <div className="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0">
-                    <FileCode2 className="w-5 h-5" />
+              <div className="lg:col-span-5 grid grid-cols-1 gap-4">
+                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 p-5 flex items-start gap-4 transition-colors">
+                  <div className="w-11 h-11 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-500 shrink-0">
+                    <FileCode2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">1. Smart terraform.tfvars Generator</h3>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      Dependency-ordered variables, cloud icons, relational <code className="text-yellow-300">*_key</code> dropdowns, and sequential key auto-naming.
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">1. Smart terraform.tfvars Generator</h3>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
+                      Dependency-ordered variables, cloud icons, relational <code className="text-red-600 dark:text-yellow-300 font-mono">*_key</code> dropdowns, and sequential key auto-naming.
                     </p>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-yellow-400/15 border border-yellow-400/30 flex items-center justify-center text-yellow-400 shrink-0">
-                    <Database className="w-5 h-5" />
+                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 p-5 flex items-start gap-4 transition-colors">
+                  <div className="w-11 h-11 rounded-xl bg-yellow-400/20 border border-yellow-500/30 flex items-center justify-center text-amber-600 dark:text-yellow-400 shrink-0">
+                    <Database className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">2. Remote State Backend (backend.tf)</h3>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      Edits existing state blocks or generates new <code className="text-yellow-300">azurerm</code>, <code className="text-yellow-300">s3</code>, <code className="text-yellow-300">gcs</code>, or <code className="text-yellow-300">remote</code> backends.
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">2. Remote State Backend (backend.tf)</h3>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
+                      Edits existing state blocks or generates new <code className="text-red-600 dark:text-yellow-300 font-mono">azurerm</code>, <code className="text-red-600 dark:text-yellow-300 font-mono">s3</code>, <code className="text-red-600 dark:text-yellow-300 font-mono">gcs</code>, or <code className="text-red-600 dark:text-yellow-300 font-mono">remote</code> backends.
                     </p>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white shrink-0">
-                    <PackageCheck className="w-5 h-5" />
+                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 p-5 flex items-start gap-4 transition-colors">
+                  <div className="w-11 h-11 rounded-xl bg-zinc-900/10 dark:bg-white/10 border border-zinc-300 dark:border-white/20 flex items-center justify-center text-zinc-900 dark:text-white shrink-0">
+                    <PackageCheck className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">3. Provider Versioning (provider.tf)</h3>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      Manage <code className="text-yellow-300">required_version</code> and <code className="text-yellow-300">required_providers</code> constraints with official cloud presets.
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">3. Provider Versioning (provider.tf)</h3>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
+                      Manage <code className="text-red-600 dark:text-yellow-300 font-mono">required_version</code> and <code className="text-red-600 dark:text-yellow-300 font-mono">required_providers</code> constraints with official cloud presets.
                     </p>
                   </div>
                 </div>
@@ -705,62 +708,114 @@ export default function App() {
           </section>
         )}
 
-        {/* Coming Soon Roadmap Section (shown on Home Page) */}
+        {/* Coming Soon Visual Motion Showcase (Hover to animate like a mini product demo) */}
         {!scanResult && (
           <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-6 sm:p-8 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-widest text-red-500">
-                  Product Roadmap
+                <span className="text-xs font-bold uppercase tracking-widest text-red-500">
+                  Interactive Preview · Hover Cards to Animate
                 </span>
-                <h3 className="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                <h3 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white mt-0.5">
                   Coming Soon to TerrAPS
                 </h3>
               </div>
-              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-yellow-400/20 text-yellow-700 dark:text-yellow-300 border border-yellow-400/40">
+              <span className="text-xs font-bold px-3.5 py-1.5 rounded-full bg-yellow-400/20 text-amber-700 dark:text-yellow-300 border border-yellow-400/40">
                 Built for Enterprise Platform Teams
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
-                <div className="w-10 h-10 rounded-xl bg-red-500/15 text-red-500 flex items-center justify-center">
-                  <Blocks className="w-5 h-5" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {/* Card 1: 1-Click Modules (Animated multi-env blocks) */}
+              <div className="group rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-5 flex flex-col items-center text-center gap-4 hover:border-red-500/60 transition cursor-default">
+                <div className="w-full h-28 rounded-xl bg-zinc-900 dark:bg-zinc-900 border border-zinc-800 flex items-center justify-center gap-3 px-4">
+                  <div className="anim-step-1 flex flex-col items-center gap-1">
+                    <div className="w-10 h-10 rounded-lg bg-red-500/20 border border-red-500 flex items-center justify-center text-red-400">
+                      <Blocks className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono text-zinc-400">dev</span>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-yellow-400 transition" />
+                  <div className="anim-step-2 flex flex-col items-center gap-1">
+                    <div className="w-10 h-10 rounded-lg bg-yellow-400/20 border border-yellow-400 flex items-center justify-center text-yellow-300">
+                      <Blocks className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono text-zinc-400">uat</span>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-white transition" />
+                  <div className="anim-step-3 flex flex-col items-center gap-1">
+                    <div className="w-10 h-10 rounded-lg bg-white/15 border border-white/60 flex items-center justify-center text-white">
+                      <Blocks className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono text-zinc-400">prod</span>
+                  </div>
                 </div>
-                <h4 className="text-sm font-bold">1-Click Reusable Modules</h4>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Scaffold production-ready, scalable child modules &amp; multi-env workspaces (<code className="font-mono">dev/uat/prod</code>) in one click.
-                </p>
+                <div>
+                  <h4 className="text-base font-bold">1-Click Modules</h4>
+                  <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400">dev → uat → prod</span>
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
-                <div className="w-10 h-10 rounded-xl bg-yellow-400/15 text-yellow-500 flex items-center justify-center">
-                  <Network className="w-5 h-5" />
+              {/* Card 2: Visual Topology Graph (Animated flowing SVG links) */}
+              <div className="group rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-5 flex flex-col items-center text-center gap-4 hover:border-yellow-400/60 transition cursor-default">
+                <div className="w-full h-28 rounded-xl bg-zinc-900 dark:bg-zinc-900 border border-zinc-800 flex items-center justify-center p-3">
+                  <svg viewBox="0 0 220 80" className="w-full h-full">
+                    <line x1="42" y1="40" x2="105" y2="20" stroke="#FACC15" strokeWidth="2" strokeDasharray="4 4" className="anim-dash-flow" />
+                    <line x1="42" y1="40" x2="105" y2="60" stroke="#EF4444" strokeWidth="2" strokeDasharray="4 4" className="anim-dash-flow" />
+                    <line x1="125" y1="20" x2="180" y2="40" stroke="#FFFFFF" strokeWidth="2" strokeDasharray="4 4" className="anim-dash-flow" />
+                    <line x1="125" y1="60" x2="180" y2="40" stroke="#FACC15" strokeWidth="2" strokeDasharray="4 4" className="anim-dash-flow" />
+                    <circle cx="34" cy="40" r="14" fill="#18181B" stroke="#EF4444" strokeWidth="2" />
+                    <circle cx="112" cy="20" r="12" fill="#18181B" stroke="#FACC15" strokeWidth="2" />
+                    <circle cx="112" cy="60" r="12" fill="#18181B" stroke="#FFFFFF" strokeWidth="2" />
+                    <circle cx="188" cy="40" r="14" fill="#18181B" stroke="#22C55E" strokeWidth="2" />
+                    <text x="34" y="43" textAnchor="middle" fill="#fff" fontSize="8" fontFamily="monospace">VNet</text>
+                    <text x="112" y="23" textAnchor="middle" fill="#FACC15" fontSize="7" fontFamily="monospace">App</text>
+                    <text x="112" y="63" textAnchor="middle" fill="#fff" fontSize="7" fontFamily="monospace">VM</text>
+                    <text x="188" y="43" textAnchor="middle" fill="#4ADE80" fontSize="8" fontFamily="monospace">DB</text>
+                  </svg>
                 </div>
-                <h4 className="text-sm font-bold">Visual Topology Graph</h4>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Interactive dependency map showing VNets, Subnets, VMs, Databases, and Private DNS links before apply.
-                </p>
+                <div>
+                  <h4 className="text-base font-bold">Topology Graph</h4>
+                  <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400">Live Dependency Map</span>
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
-                <div className="w-10 h-10 rounded-xl bg-zinc-900/10 dark:bg-white/10 text-zinc-900 dark:text-white flex items-center justify-center">
-                  <GitPullRequest className="w-5 h-5" />
+              {/* Card 3: Direct Git PR & CI/CD (Animated pipeline flow) */}
+              <div className="group rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-5 flex flex-col items-center text-center gap-4 hover:border-white/50 transition cursor-default">
+                <div className="w-full h-28 rounded-xl bg-zinc-900 dark:bg-zinc-900 border border-zinc-800 flex items-center justify-center gap-3 px-4">
+                  <div className="anim-step-1 w-10 h-10 rounded-full bg-zinc-800 border border-zinc-600 flex items-center justify-center text-white">
+                    <Code2 className="w-5 h-5" />
+                  </div>
+                  <div className="h-0.5 w-6 bg-zinc-700 group-hover:bg-yellow-400 transition-colors" />
+                  <div className="anim-step-2 w-10 h-10 rounded-full bg-red-500/20 border border-red-500 flex items-center justify-center text-red-400">
+                    <GitPullRequest className="w-5 h-5" />
+                  </div>
+                  <div className="h-0.5 w-6 bg-zinc-700 group-hover:bg-emerald-400 transition-colors" />
+                  <div className="anim-step-3 w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500 flex items-center justify-center text-emerald-400">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
                 </div>
-                <h4 className="text-sm font-bold">Direct Git PR &amp; CI/CD</h4>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Commit generated <code className="font-mono">tfvars</code> &amp; <code className="font-mono">backend.tf</code> directly to a GitHub or Azure DevOps Pull Request.
-                </p>
+                <div>
+                  <h4 className="text-base font-bold">Direct Git PR &amp; CI</h4>
+                  <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400">GitHub · Azure DevOps</span>
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
-                  <DollarSign className="w-5 h-5" />
+              {/* Card 4: Plan & FinOps Estimator (Animated bars) */}
+              <div className="group rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-5 flex flex-col items-center text-center gap-4 hover:border-emerald-500/60 transition cursor-default">
+                <div className="w-full h-28 rounded-xl bg-zinc-900 dark:bg-zinc-900 border border-zinc-800 flex items-end justify-center gap-3 pb-5 px-6">
+                  <div className="anim-bar-1 w-5 h-10 rounded-t bg-red-500" />
+                  <div className="anim-bar-2 w-5 h-14 rounded-t bg-yellow-400" />
+                  <div className="anim-bar-3 w-5 h-16 rounded-t bg-emerald-400" />
+                  <div className="ml-2 flex flex-col items-start justify-center self-center">
+                    <DollarSign className="w-6 h-6 text-emerald-400 group-hover:scale-110 transition-transform" />
+                    <span className="text-[10px] font-mono text-zinc-400">$/mo</span>
+                  </div>
                 </div>
-                <h4 className="text-sm font-bold">Plan &amp; FinOps Estimator</h4>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Live <code className="font-mono">terraform validate</code>, plan diff preview, and monthly Azure/AWS/GCP cost estimation.
-                </p>
+                <div>
+                  <h4 className="text-base font-bold">Plan &amp; FinOps</h4>
+                  <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400">Diff + Cost Preview</span>
+                </div>
               </div>
             </div>
           </section>
@@ -775,8 +830,16 @@ export default function App() {
           {...({ webkitdirectory: '', directory: '', multiple: true } as Record<string, unknown>)}
         />
 
-        {/* Step 1: Source Scanner */}
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-5 shadow-sm">
+        {/* Step 1: Connect Your Terraform Repository */}
+        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-6 shadow-sm">
+          <div className="mb-4">
+            <h3 className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
+              Connect Your Terraform Repository
+            </h3>
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+              Choose a local project folder on your computer or enter a GitHub repository URL to inspect variables, backends, and providers.
+            </p>
+          </div>
           <form onSubmit={handleScan} className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -876,9 +939,9 @@ export default function App() {
               <button
                 type="submit"
                 disabled={scanning}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition cursor-pointer shrink-0"
               >
-                {scanning ? 'Scanning...' : 'Scan Terraform'}
+                {scanning ? 'Analyzing Project...' : 'Load & Analyze Project'}
               </button>
             </div>
 
