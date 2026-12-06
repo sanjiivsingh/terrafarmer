@@ -96,7 +96,7 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const prevTotalRef = useRef<number | null>(null);
 
-  const playCoinSound = () => {
+  const playCoinSound = (kind: 'add' | 'remove' = 'add') => {
     if (!soundEnabled || typeof window === 'undefined') return;
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -104,18 +104,43 @@ export default function App() {
       const ctx = new AudioCtx();
       const now = ctx.currentTime;
 
-      const osc1 = ctx.createOscillator();
-      const gain1 = ctx.createGain();
-      osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(987.77, now); // B5
-      osc1.frequency.setValueAtTime(1318.51, now + 0.07); // E6 coin chime
-      gain1.gain.setValueAtTime(0.09, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      const osc = ctx.createOscillator();
+      const subOsc = ctx.createOscillator();
+      const gain = ctx.createGain();
 
-      osc1.connect(gain1);
-      gain1.connect(ctx.destination);
-      osc1.start(now);
-      osc1.stop(now + 0.26);
+      if (kind === 'add') {
+        // Classic retro video-game coin collect chime (B5 -> E6)
+        osc.type = 'square';
+        subOsc.type = 'triangle';
+        osc.frequency.setValueAtTime(987.77, now);
+        osc.frequency.setValueAtTime(1318.51, now + 0.075);
+        subOsc.frequency.setValueAtTime(987.77 * 2, now);
+        subOsc.frequency.setValueAtTime(1318.51 * 2, now + 0.075);
+
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.setValueAtTime(0.085, now + 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+        osc.connect(gain);
+        subOsc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        subOsc.start(now);
+        osc.stop(now + 0.37);
+        subOsc.stop(now + 0.37);
+      } else {
+        // Retro descending blip when removing a resource (E5 -> A4)
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(659.25, now);
+        osc.frequency.setValueAtTime(440.0, now + 0.08);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
     } catch {
       // Ignore autoplay restrictions before first user gesture
     }
@@ -201,7 +226,7 @@ export default function App() {
     const prev = prevTotalRef.current;
 
     if (prev !== null && Math.abs(prev - target) > 0.01) {
-      playCoinSound();
+      playCoinSound(target > prev ? 'add' : 'remove');
       setPriceFlash(true);
       const t = setTimeout(() => setPriceFlash(false), 500);
       const start = prev;
