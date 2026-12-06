@@ -785,45 +785,65 @@ export default function App() {
                     className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 text-sm font-bold shadow-md transition cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" />
-                    Launch Live Demo (NextOps)
+                    Launch Live Demo
                   </button>
                 </div>
               </div>
 
-              {/* 3 Deliverable Feature Cards */}
+              {/* 3 Visual Hover-Animated Deliverable Cards */}
               <div className="lg:col-span-5 grid grid-cols-1 gap-4">
-                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 p-5 flex items-start gap-4 transition-colors">
-                  <div className="w-11 h-11 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-500 shrink-0">
-                    <FileCode2 className="w-6 h-6" />
+                {/* Card 1: tfvars + Live FinOps */}
+                <div className="group rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 hover:border-red-500/60 p-4 flex items-center gap-4 transition cursor-default">
+                  <div className="w-24 h-16 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center gap-2 shrink-0 px-2">
+                    <div className="anim-step-1 w-8 h-8 rounded-lg bg-red-500/20 border border-red-500 flex items-center justify-center text-red-400">
+                      <FileCode2 className="w-4 h-4" />
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-yellow-400 transition" />
+                    <div className="anim-step-2 px-1.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-500 text-[10px] font-mono font-bold text-emerald-300">
+                      $/₹
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">1. Smart terraform.tfvars &amp; Live FinOps</h3>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-                      Dependency-ordered variables, cloud icons, relational <code className="text-red-600 dark:text-yellow-300 font-mono">*_key</code> dropdowns, and live Azure cost in <code className="text-red-600 dark:text-yellow-300 font-mono">$ USD / ₹ INR</code>.
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">Smart terraform.tfvars</h3>
+                    <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      Dependency Forms · Live FinOps ($ / ₹)
                     </p>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 p-5 flex items-start gap-4 transition-colors">
-                  <div className="w-11 h-11 rounded-xl bg-yellow-400/20 border border-yellow-500/30 flex items-center justify-center text-amber-600 dark:text-yellow-400 shrink-0">
-                    <Database className="w-6 h-6" />
+                {/* Card 2: Remote State Backend */}
+                <div className="group rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400/60 p-4 flex items-center gap-4 transition cursor-default">
+                  <div className="w-24 h-16 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center gap-2 shrink-0 px-2">
+                    <div className="anim-step-1 w-8 h-8 rounded-lg bg-yellow-400/20 border border-yellow-400 flex items-center justify-center text-yellow-300">
+                      <Database className="w-4 h-4" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="anim-step-2 block w-6 h-1.5 rounded-full bg-yellow-400" />
+                      <span className="anim-step-3 block w-4 h-1.5 rounded-full bg-emerald-400" />
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">2. Remote State Backend (backend.tf)</h3>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-                      Edits existing state blocks or generates new <code className="text-red-600 dark:text-yellow-300 font-mono">azurerm</code>, <code className="text-red-600 dark:text-yellow-300 font-mono">s3</code>, <code className="text-red-600 dark:text-yellow-300 font-mono">gcs</code>, or <code className="text-red-600 dark:text-yellow-300 font-mono">remote</code> backends.
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">Remote State (backend.tf)</h3>
+                    <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      azurerm · s3 · gcs · remote
                     </p>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 p-5 flex items-start gap-4 transition-colors">
-                  <div className="w-11 h-11 rounded-xl bg-zinc-900/10 dark:bg-white/10 border border-zinc-300 dark:border-white/20 flex items-center justify-center text-zinc-900 dark:text-white shrink-0">
-                    <PackageCheck className="w-6 h-6" />
+                {/* Card 3: Provider Versioning */}
+                <div className="group rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 hover:border-white/50 p-4 flex items-center gap-4 transition cursor-default">
+                  <div className="w-24 h-16 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center gap-2 shrink-0 px-2">
+                    <div className="anim-step-1 w-8 h-8 rounded-lg bg-white/15 border border-white/60 flex items-center justify-center text-white">
+                      <PackageCheck className="w-4 h-4" />
+                    </div>
+                    <span className="anim-step-2 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500 text-red-300">
+                      ~&gt;5.0
+                    </span>
                   </div>
-                  <div>
-                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">3. Provider Versioning (provider.tf)</h3>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-                      Manage <code className="text-red-600 dark:text-yellow-300 font-mono">required_version</code> and <code className="text-red-600 dark:text-yellow-300 font-mono">required_providers</code> constraints with official cloud presets.
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">Providers (provider.tf)</h3>
+                    <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      required_version · Cloud Presets
                     </p>
                   </div>
                 </div>
