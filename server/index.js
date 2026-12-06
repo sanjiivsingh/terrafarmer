@@ -156,7 +156,17 @@ app.post('/api/source/scan', async (req, res) => {
       }
       args.push(trimmed, cloneDir);
 
-      await execFileAsync('git', args, { timeout: 60000 });
+      try {
+        await execFileAsync('git', args, { timeout: 60000 });
+      } catch (cloneErr) {
+        if (String(cloneErr?.message || '').includes('Could not resolve host')) {
+          await new Promise((r) => setTimeout(r, 800));
+          await fs.rm(cloneDir, { recursive: true, force: true });
+          await execFileAsync('git', args, { timeout: 60000 });
+        } else {
+          throw cloneErr;
+        }
+      }
       rootPath = cloneDir;
     } else {
       let resolved = path.resolve(trimmed);
