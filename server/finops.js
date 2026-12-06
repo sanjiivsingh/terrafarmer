@@ -87,7 +87,15 @@ async function lookupPostgresMonthlyPrice(region) {
     const match = items.find((i) => {
       const prod = (i.productName || '').toLowerCase();
       const meter = (i.meterName || '').toLowerCase();
-      return prod.includes('flexible server') && prod.includes('general purpose') && meter.includes('vcore') && i.unitPrice > 0;
+      const uom = (i.unitOfMeasure || '').toLowerCase();
+      return (
+        prod.includes('flexible server') &&
+        prod.includes('general purpose') &&
+        meter.includes('1 vcore') &&
+        uom.includes('hour') &&
+        i.unitPrice > 0 &&
+        i.unitPrice < 1
+      );
     });
     if (match) {
       // GP_Standard_D2s_v3 = 2 vCores + 32GB P4 storage (~$3.68)
