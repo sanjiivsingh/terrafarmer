@@ -10,6 +10,13 @@ import { parse } from '@cdktf/hcl2json';
 import { loadDirectorySchema } from './hclSchema.js';
 import { serializeTfvars } from './hclSerializer.js';
 import { getDependencyTier, getFieldHint } from './hints.js';
+import {
+  BACKEND_TEMPLATES,
+  PROVIDER_PRESETS,
+  loadInfraBlocks,
+  serializeBackendHcl,
+  serializeProvidersHcl,
+} from './hclInfraBlocks.js';
 
 const execFileAsync = promisify(execFile);
 const app = express();
@@ -211,6 +218,8 @@ app.get('/api/env/schema', async (req, res) => {
       }))
       .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
 
+    const infraBlocks = await loadInfraBlocks(targetDir);
+
     res.json({
       targetDir,
       relPath: String(relPath || '.'),
@@ -220,9 +229,38 @@ app.get('/api/env/schema', async (req, res) => {
       suggestedSavePath: path.join(targetDir, schemaData.tfvarsFile || 'terraform.tfvars'),
       variables: enrichedVars,
       initialValues: schemaData.initialValues,
+      infraBlocks,
+      backendTemplates: BACKEND_TEMPLATES,
+      providerPresets: PROVIDER_PRESETS,
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to parse Terraform schema' });
+  }
+});
+
+/**
+ * POST /api/hcl/preview-backend
+ */
+app.post('/api/hcl/preview-backend', (req, res) => {
+  try {
+    const { backendType, config } = req.body || {};
+    const hcl = serializeBackendHcl(backendType || 'azurerm', config || {});
+    res.json({ hcl });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to serialize backend HCL' });
+  }
+});
+
+/**
+ * POST /api/hcl/preview-providers
+ */
+app.post('/api/hcl/preview-providers', (req, res) => {
+  try {
+    const { requiredVersion, requiredProviders } = req.body || {};
+    const hcl = serializeProvidersHcl(requiredVersion || '', requiredProviders || []);
+    res.json({ hcl });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to serialize providers HCL' });
   }
 });
 

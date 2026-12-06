@@ -50,6 +50,48 @@ export interface ScanResponse {
   environments: DiscoveredEnv[];
 }
 
+export interface BackendFieldTemplate {
+  name: string;
+  placeholder: string;
+  hint: string;
+  type?: 'bool' | 'string';
+  default?: unknown;
+}
+
+export interface BackendTemplate {
+  label: string;
+  fields: BackendFieldTemplate[];
+}
+
+export interface ProviderEntry {
+  name: string;
+  source: string;
+  version: string;
+}
+
+export interface ProviderPreset {
+  key: string;
+  source: string;
+  version: string;
+}
+
+export interface InfraBlocks {
+  backend: {
+    exists: boolean;
+    sourceFile: string;
+    type: string;
+    config: Record<string, unknown>;
+  };
+  providers: {
+    exists: boolean;
+    sourceFile: string;
+    requiredVersion: string;
+    requiredProviders: ProviderEntry[];
+  };
+  suggestedBackendPath: string;
+  suggestedProviderPath: string;
+}
+
 export interface SchemaResponse {
   targetDir: string;
   relPath: string;
@@ -59,4 +101,7 @@ export interface SchemaResponse {
   suggestedSavePath: string;
   variables: TerraformVariable[];
   initialValues: Record<string, unknown>;
+  infraBlocks: InfraBlocks;
+  backendTemplates: Record<string, BackendTemplate>;
+  providerPresets: ProviderPreset[];
 }

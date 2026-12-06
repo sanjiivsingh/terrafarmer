@@ -1,23 +1,25 @@
 import React from 'react';
 
 /**
- * Premium tfvars Studio brand logo (Terraform isometric cube + HCL braces).
+ * Premium TerraForge Studio brand logo (isometric Terraform anvil/cube + HCL sparks).
  */
-export const StudioLogo: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
-  <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
+export const StudioLogo: React.FC<{ className?: string }> = ({ className = 'w-10 h-10' }) => (
+  <svg viewBox="0 0 44 44" fill="none" className={className} aria-hidden="true">
     <defs>
-      <linearGradient id="studioGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <linearGradient id="studioGrad" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
         <stop offset="0%" stopColor="#4F46E5" />
-        <stop offset="55%" stopColor="#7C3AED" />
-        <stop offset="100%" stopColor="#0EA5E9" />
+        <stop offset="50%" stopColor="#7C3AED" />
+        <stop offset="100%" stopColor="#06B6D4" />
       </linearGradient>
     </defs>
-    <rect width="40" height="40" rx="11" fill="url(#studioGrad)" />
+    <rect width="44" height="44" rx="12" fill="url(#studioGrad)" />
+    <rect x="1" y="1" width="42" height="42" rx="11" stroke="white" strokeOpacity="0.2" />
     {/* Isometric Terraform-style blocks */}
-    <path d="M12 12.5L18.5 16.2V23.5L12 19.8V12.5Z" fill="white" fillOpacity="0.95" />
-    <path d="M20.5 16.2L27 12.5V19.8L20.5 23.5V16.2Z" fill="white" fillOpacity="0.72" />
-    <path d="M20.5 25L27 21.3V28.6L20.5 32.3V25Z" fill="white" fillOpacity="0.95" />
-    <path d="M12 21.3L18.5 25V32.3L12 28.6V21.3Z" fill="white" fillOpacity="0.5" />
+    <path d="M12.5 13L19.5 17V25L12.5 21V13Z" fill="white" fillOpacity="0.96" />
+    <path d="M22 17L29 13V21L22 25V17Z" fill="white" fillOpacity="0.72" />
+    <path d="M22 26.8L29 22.8V30.8L22 34.8V26.8Z" fill="white" fillOpacity="0.96" />
+    <path d="M12.5 22.8L19.5 26.8V34.8L12.5 30.8V22.8Z" fill="white" fillOpacity="0.48" />
+    <circle cx="33.5" cy="11" r="2.2" fill="#67E8F9" />
   </svg>
 );
 

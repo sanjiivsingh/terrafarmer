@@ -1,8 +1,8 @@
 <div align="center">
 
-# tfvars Studio
+# TerraForge Studio
 
-**Universal Terraform Variable Scanner, Smart Form Generator & HCL `terraform.tfvars` Builder**
+**Universal Terraform Variables (`terraform.tfvars`), Remote State (`backend.tf`) & Provider Versioning (`provider.tf`) Studio**
 
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
@@ -10,19 +10,24 @@
 [![Terraform HCL2](https://img.shields.io/badge/HCL2-@cdktf%2Fhcl2json-7B42BC?style=flat-square&logo=terraform&logoColor=white)](https://www.terraform.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](./LICENSE)
 
+![TerraForge Studio Preview](./docs/terraforge-studio-preview.png)
+
 </div>
 
 ---
 
 ## Overview
 
-**tfvars Studio** is a universal, self-service Terraform configuration portal that eliminates hand-editing `terraform.tfvars` files. Point it at **any GitHub repository URL** or **local Terraform directory**—even projects where no `terraform.tfvars` exists yet—and it automatically:
+**TerraForge Studio** is a universal, self-service Terraform configuration portal that eliminates hand-editing HCL files. Point it at **any GitHub repository URL** or **local Terraform directory** (including via native **Browse** folder picker)—even projects where no `terraform.tfvars`, `backend.tf`, or `provider.tf` exists yet—and it automatically:
 
 1. **Discovers all Terraform roots** (`environments/dev`, `environments/prod`, root `.`, or modules) containing `variable` blocks.
-2. **Parses `variables.tf` (and any `*.tf` variable files)** using HashiCorp's HCL2 parser (`@cdktf/hcl2json`), supporting primitives, `bool` dropdowns, `list`, `map`, `object`, `optional(type, default)`, and deeply nested `map(object({...}))` structures.
-3. **Hydrates existing `terraform.tfvars`** if present (so existing values load immediately and new entries can be added), or **initializes a clean form from defaults** when no `.tfvars` exists.
-4. **Enriches fields with smart hints & relational dropdowns** (e.g., `rg_key`, `vnet_key`, `subnet_key` auto-populate from keys already defined in the form, alongside Azure/AWS/GCP SKU, region, runtime, and CIDR suggestions).
-5. **Renders a live `terraform.tfvars` HCL preview** and lets you **save to any local path**, **download**, or **copy to clipboard**.
+2. **Generates & Edits `terraform.tfvars`**:
+   - Parses `variables.tf` (and any `*.tf` variable files) via `@cdktf/hcl2json`, supporting primitives, `bool` dropdowns, `list`, `map`, `object`, `optional(type, default)`, and nested `map(object({...}))` structures.
+   - Sorts resources in **cloud provisioning dependency order** with cloud resource icons, smart sequential key auto-naming (`subnet1`, `subnet2` → `subnet3`), relational `*_key` dropdowns, focused single-variable editing, and live HCL preview.
+3. **Configures Remote State (`backend.tf`)**:
+   - Scans existing `terraform { backend "..." { ... } }` blocks for editing, or generates a brand-new `backend.tf` with templates for **`azurerm`**, **`s3`**, **`gcs`**, **`remote`**, and **`local`**.
+4. **Manages Provider Versions (`provider.tf`)**:
+   - Scans existing `required_version` and `required_providers` blocks so you can update versions, add official provider presets (`azurerm`, `aws`, `google`, `http`, `random`, `kubernetes`, `helm`), and save clean HCL anywhere.
 
 ---
 
@@ -30,12 +35,12 @@
 
 ```mermaid
 flowchart LR
-  UI["React 19 + Tailwind UI<br/>(Form Builder & Live HCL Preview)"]
+  UI["React 19 + Tailwind v4 UI<br/>(tfvars, backend.tf, provider.tf Tabs)"]
   API["Express API Server<br/>(/api/source/scan, /api/env/schema, /api/tfvars/save)"]
-  SRC["Source Loader<br/>(Local Directory or Shallow Git Clone)"]
-  AST["HCL2 Type & Schema Engine<br/>(server/hclSchema.js)"]
-  HINT["Cloud & Relational Hint Engine<br/>(server/hints.js)"]
-  SER["HCL Serializer<br/>(server/hclSerializer.js)"]
+  SRC["Source Loader<br/>(Native Folder Picker / Local Path / Git Clone)"]
+  AST["HCL2 Parsers<br/>(hclSchema.js + hclInfraBlocks.js)"]
+  HINT["Cloud & Relational Hint Engine<br/>(hints.js)"]
+  SER["HCL Serializers<br/>(tfvars / backend.tf / provider.tf)"]
 
   UI <--> API
   API --> SRC --> AST --> HINT --> UI
@@ -44,29 +49,7 @@ flowchart LR
 
 ---
 
-## Key Features
-
-- **Dual Source Support**: Scan any **Local Folder Path** or **GitHub Repository URL** (with optional branch).
-- **Zero-tfvars Ready**: Works on brand-new Terraform repos with no existing `.tfvars` file.
-- **Full HCL2 Type Support**:
-  - `bool` → `true` / `false` dropdown
-  - `string` / `number` → typed inputs with `sensitive = true` masking toggle
-  - `list(T)` → dynamic item list (`+ Add Item`)
-  - `map(T)` & `map(object({...}))` → repeatable cards with custom key creation (`+ Add`) and nested sub-maps (e.g., `virtual_machines_config` → `nsg_rules`)
-- **Relational Foreign-Key Auto-Suggestions**: Fields like `rg_key`, `vnet_key`, `subnet_key`, and `private_dns_zone_key` automatically suggest keys from your active `resource_groups`, `virtual_network_config`, `subnet_config`, and `private_dns_zone` maps.
-- **Save Anywhere**: Write directly to `<env>/terraform.tfvars`, specify any custom local path/filename, download as a file, or copy to clipboard.
-- **Dark & Light Mode**: Built with `color-scheme: light dark` and a manual theme toggle.
-
----
-
 ## Quick Start
-
-### Prerequisites
-
-- **Node.js** `>= 20` (tested on `v22.23.5`)
-- **Git** (for scanning remote GitHub repositories)
-
-### Installation & Run (Development)
 
 ```bash
 git clone https://github.com/sanjiivsingh/tfvars-studio.git
@@ -96,34 +79,13 @@ npm start
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
-| `/api/source/scan` | `POST` | Scans a local directory or shallow-clones a GitHub URL and returns discovered Terraform roots (`relPath`, `variableCount`, `hasTfvars`). |
-| `/api/env/schema` | `GET` | Parses all `*.tf` `variable` blocks and optional `*.tfvars` in the selected directory, returning the enriched schema and hydrated `initialValues`. |
-| `/api/hcl/preview` | `POST` | Serializes current form `values` against `variables` into formatted HCL `terraform.tfvars` output. |
-| `/api/tfvars/save` | `POST` | Writes the generated HCL to any specified `targetPath` on disk (creating parent directories if needed). |
-
----
-
-## Project Structure
-
-```text
-tfvars-studio/
-├── package.json
-├── LICENSE
-├── README.md
-├── server/
-│   ├── index.js            # Express API, repo scanner, static production server
-│   ├── hclSchema.js        # @cdktf/hcl2json variable & recursive type-expression parser
-│   ├── hclSerializer.js    # Clean HCL terraform.tfvars formatter
-│   └── hints.js            # Cloud pattern hints & relational *_key mapping
-└── client/
-    ├── index.html
-    ├── vite.config.ts
-    └── src/
-        ├── App.tsx         # Source scanner, variable nav, form workspace, live preview & saver
-        ├── types.ts        # Shared TypeScript interfaces
-        └── components/
-            └── FieldRenderer.tsx  # Recursive HCL form control renderer
-```
+| `/api/system/pick-folder` | `GET` | Opens native macOS Finder folder picker and returns the selected absolute path. |
+| `/api/source/scan` | `POST` | Scans a local directory or shallow-clones a GitHub URL and returns discovered Terraform roots. |
+| `/api/env/schema` | `GET` | Parses `variables.tf`, `*.tfvars`, `backend`, and `required_providers` in the selected directory. |
+| `/api/hcl/preview` | `POST` | Serializes `terraform.tfvars` HCL for live preview. |
+| `/api/hcl/preview-backend` | `POST` | Serializes `terraform { backend "..." { ... } }` HCL. |
+| `/api/hcl/preview-providers` | `POST` | Serializes `terraform { required_version, required_providers { ... } }` HCL. |
+| `/api/tfvars/save` | `POST` | Writes generated HCL (`terraform.tfvars`, `backend.tf`, `provider.tf`) to any target path. |
 
 ---
 
