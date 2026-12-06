@@ -78,6 +78,16 @@ export default function App() {
   const [requiredProviders, setRequiredProviders] = useState<ProviderEntry[]>([]);
   const [providersHcl, setProvidersHcl] = useState('');
 
+  // Live FinOps Cost Estimate state
+  const [costEstimate, setCostEstimate] = useState<{
+    region: string;
+    currency: string;
+    totalMonthly: number;
+    breakdown: Array<{ resource: string; type: string; sku: string; monthly: number; source: string }>;
+    tips: string[];
+  } | null>(null);
+  const [costExpanded, setCostExpanded] = useState(false);
+
   // save state
   const [savePath, setSavePath] = useState('');
   const [saveStatus, setSaveStatus] = useState<string>('');
@@ -129,6 +139,27 @@ export default function App() {
     }, 100);
     return () => clearTimeout(timer);
   }, [schemaData, values, activeVarName]);
+
+  // Live FinOps Azure Retail Pricing estimate as user types tfvars
+  useEffect(() => {
+    if (!schemaData || studioTab !== 'tfvars') return;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/finops/estimate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCostEstimate(data);
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [schemaData, studioTab, values]);
 
   // Live backend.tf HCL preview
   useEffect(() => {
@@ -1404,6 +1435,57 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              {/* Live FinOps Cost Strip on tfvars tab */}
+              {studioTab === 'tfvars' && costEstimate && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCostExpanded((e) => !e)}
+                    className="w-full flex items-center justify-between text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                          Live Azure Est. ({costEstimate.region})
+                        </div>
+                        <div className="text-base font-extrabold text-zinc-900 dark:text-white">
+                          ${costEstimate.totalMonthly.toFixed(2)}{' '}
+                          <span className="text-xs font-medium text-zinc-500">/ month</span>
+                        </div>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      {costEstimate.breakdown.length} items
+                      {costExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                    </span>
+                  </button>
+
+                  {costExpanded && costEstimate.breakdown.length > 0 && (
+                    <div className="pt-2 border-t border-emerald-500/20 flex flex-col gap-1.5 text-xs">
+                      {costEstimate.breakdown.map((item) => (
+                        <div key={item.resource} className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200 truncate block">
+                              {item.resource}
+                            </span>
+                            <span className="text-[10px] text-zinc-500">{item.type} · {item.sku}</span>
+                          </div>
+                          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                            ${item.monthly.toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                      {costEstimate.tips.map((tip, i) => (
+                        <p key={i} className="mt-1 text-[11px] text-amber-700 dark:text-yellow-300 bg-yellow-400/15 rounded-lg p-2">
+                          {tip}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <pre className="rounded-xl bg-zinc-950 text-yellow-300 p-4 text-xs font-mono overflow-auto max-h-[45vh] leading-relaxed border border-zinc-800">
                 {displayedHcl}

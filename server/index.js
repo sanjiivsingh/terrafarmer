@@ -17,6 +17,7 @@ import {
   serializeBackendHcl,
   serializeProvidersHcl,
 } from './hclInfraBlocks.js';
+import { estimateTfvarsCost } from './finops.js';
 
 const execFileAsync = promisify(execFile);
 const app = express();
@@ -351,6 +352,20 @@ app.post('/api/hcl/preview', (req, res) => {
     res.json({ hcl });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to serialize HCL' });
+  }
+});
+
+/**
+ * POST /api/finops/estimate
+ * Live Azure Retail Prices API cost estimation from current tfvars values.
+ */
+app.post('/api/finops/estimate', async (req, res) => {
+  try {
+    const { values } = req.body || {};
+    const estimate = await estimateTfvarsCost(values || {});
+    res.json(estimate);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to estimate cost' });
   }
 });
 
