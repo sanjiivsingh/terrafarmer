@@ -428,7 +428,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
                 </button>
               </div>
 
-              {isPrimitiveMap ? (
+              {isPrimitiveMap && (typeof entryVal !== 'object' || entryVal === null) ? (
                 <input
                   type="text"
                   value={String(entryVal ?? '')}
@@ -439,6 +439,32 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
                     })
                   }
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-mono text-slate-900 dark:text-slate-100"
+                />
+              ) : isPrimitiveMap && entryVal && typeof entryVal === 'object' && !Array.isArray(entryVal) ? (
+                <FieldRenderer
+                  name={entryKey}
+                  typeNode={{
+                    kind: 'object',
+                    fields: Object.entries(entryVal as Record<string, unknown>).map(([k, val]) => ({
+                      name: k,
+                      required: false,
+                      hasDefault: false,
+                      typeNode: {
+                        kind: Array.isArray(val) ? 'list' : typeof val === 'object' && val !== null ? 'map' : 'primitive',
+                        type: typeof val === 'boolean' ? 'bool' : typeof val === 'number' ? 'number' : 'string',
+                        elem: { kind: 'primitive', type: 'string' },
+                      },
+                    })),
+                  }}
+                  value={entryVal}
+                  allValues={allValues}
+                  onChange={(newEntryVal) =>
+                    onChange({
+                      ...mapVal,
+                      [entryKey]: newEntryVal,
+                    })
+                  }
+                  depth={depth + 1}
                 />
               ) : (
                 <FieldRenderer

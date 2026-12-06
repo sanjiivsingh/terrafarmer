@@ -281,8 +281,14 @@ export async function loadDirectorySchema(dirPath) {
       let inferred = false;
       let inferredFrom = '';
 
-      // If no explicit type (or `any`), infer from *.tf usage & child modules
-      if (!hasExplicitType || rawType === 'any') {
+      // If no explicit type (or `any` / `map(any)` / `list(any)`), infer from *.tf usage & child modules
+      const isGenericAny =
+        !hasExplicitType ||
+        rawType === 'any' ||
+        rawType === 'map(any)' ||
+        rawType === 'list(any)';
+
+      if (isGenericAny) {
         const inferredResult = inferenceEngine.inferVariable(varName);
         if (inferredResult) {
           typeNode = inferredResult.typeNode;
@@ -332,11 +338,46 @@ export async function loadDirectorySchema(dirPath) {
     }
   }
 
-  // Build hydrated initial values
+  // Build hydrated initial values and refine map(any)/any schemas from existing tfvars objects if present
   const initialValues = {};
   for (const v of variables) {
     if (Object.prototype.hasOwnProperty.call(existingValues, v.name)) {
       initialValues[v.name] = existingValues[v.name];
+      const existing = existingValues[v.name];
+      const isMapOfAny =
+        v.typeNode.kind === 'map' &&
+        v.typeNode.elem?.kind === 'primitive' &&
+        v.typeNode.elem?.type === 'any';
+
+      if (isMapOfAny && existing && typeof existing === 'object' && !Array.isArray(existing)) {
+        const objectEntries = Object.values(existing).filter(
+          (item) => item && typeof item === 'object' && !Array.isArray(item)
+        );
+        if (objectEntries.length > 0) {
+          const fieldMap = new Map();
+          for (const obj of objectEntries) {
+            for (const [fk, fv] of Object.entries(obj)) {
+              if (!fieldMap.has(fk)) {
+                fieldMap.set(fk, inferTypeNodeFromValue(fv));
+              }
+            }
+          }
+          const fields = Array.from(fieldMap.entries()).map(([fname, fnode]) => ({
+            name: fname,
+            required: true,
+            hasDefault: false,
+            defaultValue: undefined,
+            typeNode: fnode,
+          }));
+          v.typeNode = {
+            kind: 'map',
+            elem: { kind: 'object', fields },
+          };
+          v.typeRaw = `map(object({ ${fields.map((f) => f.name).join(', ')} }))`;
+          v.inferred = true;
+          v.inferredFrom = v.inferredFrom || `Refined from existing ${tfvarsFile} object keys`;
+        }
+      }
     } else if (v.hasDefault) {
       initialValues[v.name] = v.defaultValue;
     } else {
@@ -350,6 +391,26 @@ export async function loadDirectorySchema(dirPath) {
     hasTfvars: Boolean(tfvarsFile),
     tfvarsFile,
   };
+}
+
+function inferTypeNodeFromValue(val) {
+  if (typeof val === 'boolean') return { kind: 'primitive', type: 'bool' };
+  if (typeof val === 'number') return { kind: 'primitive', type: 'number' };
+  if (Array.isArray(val)) {
+    const elemNode = val.length > 0 ? inferTypeNodeFromValue(val[0]) : { kind: 'primitive', type: 'string' };
+    return { kind: 'list', elem: elemNode };
+  }
+  if (val && typeof val === 'object') {
+    const fields = Object.entries(val).map(([k, v]) => ({
+      name: k,
+      required: true,
+      hasDefault: false,
+      defaultValue: undefined,
+      typeNode: inferTypeNodeFromValue(v),
+    }));
+    return { kind: 'object', fields };
+  }
+  return { kind: 'primitive', type: 'string' };
 }
 
 function inferTypeFromDefault(def) {

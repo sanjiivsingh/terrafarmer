@@ -48,11 +48,11 @@ async function readTfDirectory(dirPath) {
 }
 
 /**
- * Extract `v.<attr>` field names accessed inside a `for <k>, <v> in var.<name>` block.
+ * Extract `v.<attr>` or `each.value.<attr>` field names accessed inside a `for` or `for_each = var.<name>` block.
  */
 function extractLoopItemFields(rawText, varName) {
   const fields = new Set();
-  // Match: for k, v in var.foo  OR  for v in var.foo
+  // 1. Match: for k, v in var.foo  OR  for v in var.foo
   const loopRe = new RegExp(
     `for\\s+(?:[A-Za-z_][A-Za-z0-9_]*\\s*,\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s+in\\s+var\\.${varName}\\b`,
     'g'
@@ -67,6 +67,19 @@ function extractLoopItemFields(rawText, varName) {
       fields.add(am[1]);
     }
   }
+
+  // 2. Match: for_each = var.foo  ->  each.value.<attr>
+  const forEachRe = new RegExp(`for_each\\s*=\\s*var\\.${varName}\\b`, 'g');
+  let fm;
+  while ((fm = forEachRe.exec(rawText)) !== null) {
+    const windowText = rawText.slice(fm.index, fm.index + 1500);
+    const eachRe = /\beach\.value\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
+    let em;
+    while ((em = eachRe.exec(windowText)) !== null) {
+      fields.add(em[1]);
+    }
+  }
+
   return Array.from(fields);
 }
 
@@ -214,14 +227,33 @@ async function inferFromChildModules(rootDir, parsedBlocks, rawText) {
 
         // Direct pass-through: child_arg = var.root_var
         const directMatch = argStr.match(/\bvar\.([A-Za-z_][A-Za-z0-9_]*)\b/);
-        if (directMatch && childData.varTypes[argName]) {
+        if (directMatch) {
           const rootVar = directMatch[1];
-          moduleInferred[rootVar] = {
-            typeNode: childData.varTypes[argName],
-            typeRaw: `inferred from module.${modName}.${argName}`,
-            reason: `Inferred from child module "${modName}" (${argName})`,
-          };
-          continue;
+          const explicitChildType = childData.varTypes[argName];
+          const isChildAny =
+            !explicitChildType ||
+            (explicitChildType.kind === 'primitive' && explicitChildType.type === 'any') ||
+            (explicitChildType.kind === 'map' && explicitChildType.elem?.kind === 'primitive' && explicitChildType.elem?.type === 'any');
+
+          if (!isChildAny && explicitChildType) {
+            moduleInferred[rootVar] = {
+              typeNode: explicitChildType,
+              typeRaw: `inferred from module.${modName}.${argName}`,
+              reason: `Inferred from child module "${modName}" (${argName})`,
+            };
+            continue;
+          }
+
+          // If child variable itself is untyped or map(any), infer from child module's raw usage (e.g. each.value.*)
+          const childUsage = inferFromRawUsage(argName, childData.rawText);
+          if (childUsage) {
+            moduleInferred[rootVar] = {
+              typeNode: childUsage.typeNode,
+              typeRaw: childUsage.typeRaw,
+              reason: `Inferred from child module "${modName}" usage (${argName})`,
+            };
+            continue;
+          }
         }
 
         // for_each = var.root_var + child_arg = each.value
