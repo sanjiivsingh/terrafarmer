@@ -193,6 +193,58 @@ app.post('/api/source/scan', async (req, res) => {
 });
 
 /**
+ * POST /api/source/upload-scan
+ * Cross-platform browser folder scan: accepts { folderName, files: [{ relativePath, content }] }
+ * Works from any OS (Windows, macOS, Linux) even when TerrAPS runs inside Docker.
+ */
+app.post('/api/source/upload-scan', async (req, res) => {
+  try {
+    const { folderName, files } = req.body || {};
+    if (!Array.isArray(files) || files.length === 0) {
+      return res.status(400).json({ error: 'No Terraform files found in selected folder' });
+    }
+
+    const sessionHash = crypto.randomUUID().slice(0, 12);
+    const rootPath = path.join(os.tmpdir(), 'terraps-uploads', sessionHash);
+    await fs.mkdir(rootPath, { recursive: true });
+
+    for (const file of files) {
+      if (!file?.relativePath || typeof file.content !== 'string') continue;
+      // Only persist safe .tf and .tfvars files
+      if (!/\.(tf|tfvars)$/i.test(file.relativePath)) continue;
+      const safeRel = file.relativePath.replace(/^(\.\.(\/|\\|$))+/, '');
+      const dest = path.resolve(rootPath, safeRel);
+      if (!dest.startsWith(rootPath)) continue;
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.writeFile(dest, file.content, 'utf8');
+    }
+
+    const environments = await discoverTerraformRoots(rootPath);
+    environments.sort((a, b) => {
+      const aIsMod = a.relPath.startsWith('modules');
+      const bIsMod = b.relPath.startsWith('modules');
+      if (aIsMod !== bIsMod) return aIsMod ? 1 : -1;
+      return a.relPath.localeCompare(b.relPath);
+    });
+
+    const sourceId = crypto.randomUUID();
+    sources.set(sourceId, {
+      rootPath,
+      mode: 'browser',
+      pathOrUrl: folderName || 'local-folder',
+    });
+
+    res.json({
+      sourceId,
+      rootPath,
+      environments,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to scan uploaded folder' });
+  }
+});
+
+/**
  * GET /api/env/schema?sourceId=...&relPath=...
  */
 app.get('/api/env/schema', async (req, res) => {

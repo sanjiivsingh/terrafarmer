@@ -2,12 +2,12 @@ import React from 'react';
 
 /**
  * Premium TerrAPS (One Point Solutions for Terraform) brand logo
- * Bold Obsidian Black + Crimson Red + Electric Yellow + Crisp White palette.
+ * Bold Obsidian Black + Crimson Red + Electric Yellow + Crisp White palette with subtle float & spark animation.
  */
-export const StudioLogo: React.FC<{ className?: string }> = ({ className = 'w-10 h-10' }) => (
-  <svg viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
+export const StudioLogo: React.FC<{ className?: string }> = ({ className = 'w-12 h-12' }) => (
+  <svg viewBox="0 0 48 48" fill="none" className={`terraps-logo-anim transition-transform duration-300 hover:scale-105 ${className}`} aria-hidden="true">
     <rect width="48" height="48" rx="13" fill="#09090B" />
-    <rect x="1" y="1" width="46" height="46" rx="12" stroke="#EF4444" strokeOpacity="0.45" strokeWidth="1.5" />
+    <rect x="1" y="1" width="46" height="46" rx="12" stroke="#EF4444" strokeOpacity="0.6" strokeWidth="1.6" />
     {/* Top-left Crimson Red block */}
     <path d="M12 13.5L21 18.5V27.5L12 22.5V13.5Z" fill="#EF4444" />
     {/* Top-right Electric Yellow block */}
@@ -15,9 +15,9 @@ export const StudioLogo: React.FC<{ className?: string }> = ({ className = 'w-10
     {/* Bottom-right Crisp White block */}
     <path d="M24 29.5L33 24.5V33.5L24 38.5V29.5Z" fill="#FFFFFF" />
     {/* Bottom-left Crimson Accent block */}
-    <path d="M12 24.5L21 29.5V38.5L12 33.5V24.5Z" fill="#DC2626" fillOpacity="0.7" />
-    {/* Spark dot */}
-    <circle cx="37.5" cy="10.5" r="2.5" fill="#FACC15" />
+    <path d="M12 24.5L21 29.5V38.5L12 33.5V24.5Z" fill="#DC2626" fillOpacity="0.78" />
+    {/* Animated Spark dot */}
+    <circle cx="37.5" cy="10.5" r="2.8" fill="#FACC15" className="animate-pulse" />
   </svg>
 );
 

@@ -1,6 +1,7 @@
 services:
   terraps:
     build: .
+    image: sanjiivsingh/terraps:1.1.0
     container_name: terraps.oneps.in
     restart: unless-stopped
     ports:

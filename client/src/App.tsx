@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Blocks,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -8,16 +9,19 @@ import {
   Code2,
   Copy,
   Database,
+  DollarSign,
   Download,
   Eye,
   FileCode2,
   Folder,
   FolderOpen,
   GitBranch,
+  GitPullRequest,
   Home,
   Layers,
   LayoutGrid,
   Moon,
+  Network,
   PackageCheck,
   Save,
   Search,
@@ -44,6 +48,8 @@ export default function App() {
   const [scanError, setScanError] = useState('');
   const [scanResult, setScanResult] = useState<ScanResponse | null>(null);
   const scannerInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const dirHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
 
   // Expandable folder tree for discovered Terraform roots
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
@@ -214,22 +220,126 @@ export default function App() {
     await scanSource(sourceMode, activeInput, branch);
   };
 
-  const handleBrowseFolder = async () => {
-    setBrowsing(true);
+  const uploadFolderFiles = async (folderName: string, files: Array<{ relativePath: string; content: string }>) => {
+    setScanning(true);
     setScanError('');
+    setScanResult(null);
+    setSchemaData(null);
+    setSelectedEnv(null);
+    setSaveStatus('');
     try {
-      const res = await fetch('/api/system/pick-folder');
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not open folder picker');
-      if (!data.cancelled && data.path) {
-        setSourceMode('local');
-        setLocalPath(data.path);
-        await scanSource('local', data.path, '');
+      const res = await fetch('/api/source/upload-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folderName, files }),
+      });
+      const data: ScanResponse = await res.json();
+      if (!res.ok) throw new Error((data as unknown as { error: string }).error || 'Upload scan failed');
+      setScanResult(data);
+
+      const groups = new Set(
+        (data.environments || []).map((env) => {
+          const parts = env.relPath.split('/');
+          return parts.length > 1 ? parts[0] : '.';
+        })
+      );
+      const initialExpanded: Record<string, boolean> = {};
+      for (const g of groups) {
+        initialExpanded[g] = g !== 'modules' || groups.size === 1;
       }
+      setExpandedFolders(initialExpanded);
+
+      if (data.environments?.length > 0) {
+        await handleSelectEnv(data.sourceId, data.environments[0]);
+      }
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Failed to scan selected folder');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const readDirectoryHandle = async (
+    dirHandle: FileSystemDirectoryHandle,
+    prefix = ''
+  ): Promise<Array<{ relativePath: string; content: string }>> => {
+    const collected: Array<{ relativePath: string; content: string }> = [];
+    for await (const [name, handle] of (dirHandle as unknown as AsyncIterable<[string, FileSystemHandle]>)) {
+      if (name === '.git' || name === '.terraform' || name === 'node_modules') continue;
+      const rel = prefix ? `${prefix}/${name}` : name;
+      if (handle.kind === 'directory') {
+        const sub = await readDirectoryHandle(handle as FileSystemDirectoryHandle, rel);
+        collected.push(...sub);
+      } else if (handle.kind === 'file' && /\.(tf|tfvars)$/i.test(name)) {
+        const file = await (handle as FileSystemFileHandle).getFile();
+        collected.push({ relativePath: rel, content: await file.text() });
+      }
+    }
+    return collected;
+  };
+
+  const handleBrowseFolder = async () => {
+    setScanError('');
+    // Cross-platform File System Access API (Chrome/Edge on Windows, macOS, Linux)
+    if (typeof window !== 'undefined' && 'showDirectoryPicker' in window) {
+      setBrowsing(true);
+      try {
+        const handle = await (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker();
+        dirHandleRef.current = handle;
+        setSourceMode('local');
+        setLocalPath(handle.name);
+        const files = await readDirectoryHandle(handle);
+        if (files.length === 0) {
+          throw new Error('No .tf or .tfvars files found in the selected folder.');
+        }
+        await uploadFolderFiles(handle.name, files);
+      } catch (err) {
+        if ((err as Error)?.name !== 'AbortError') {
+          setScanError(err instanceof Error ? err.message : 'Folder browse failed');
+        }
+      } finally {
+        setBrowsing(false);
+      }
+      return;
+    }
+
+    // Fallback for Safari / Firefox on any OS: native <input webkitdirectory>
+    dirHandleRef.current = null;
+    folderInputRef.current?.click();
+  };
+
+  const handleFallbackFolderInput = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    setBrowsing(true);
+    try {
+      const files: Array<{ relativePath: string; content: string }> = [];
+      let rootName = 'local-folder';
+      for (const file of Array.from(fileList)) {
+        const rel = file.webkitRelativePath || file.name;
+        if (rel.includes('/.git/') || rel.includes('/.terraform/') || rel.includes('/node_modules/')) {
+          continue;
+        }
+        if (!/\.(tf|tfvars)$/i.test(file.name)) continue;
+        const parts = rel.split('/');
+        if (parts.length > 1) {
+          rootName = parts[0];
+          files.push({ relativePath: parts.slice(1).join('/'), content: await file.text() });
+        } else {
+          files.push({ relativePath: rel, content: await file.text() });
+        }
+      }
+      setSourceMode('local');
+      setLocalPath(rootName);
+      if (files.length === 0) {
+        throw new Error('No .tf or .tfvars files found in the selected folder.');
+      }
+      await uploadFolderFiles(rootName, files);
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Folder browse failed');
     } finally {
       setBrowsing(false);
+      e.target.value = '';
     }
   };
 
@@ -237,15 +347,35 @@ export default function App() {
     setBrowsingSave(true);
     setSaveStatus('');
     try {
+      // Cross-platform browser File System Access API (Chrome/Edge on Windows, macOS, Linux)
+      if (typeof window !== 'undefined' && 'showSaveFilePicker' in window) {
+        const fileHandle = await (
+          window as unknown as {
+            showSaveFilePicker: (opts: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+          }
+        ).showSaveFilePicker({ suggestedName: activeFileName });
+        const writable = await fileHandle.createWritable();
+        await writable.write(activeSaveHcl);
+        await writable.close();
+        setSaveStatus(`Saved ${activeFileName} directly to ${fileHandle.name}`);
+        return;
+      }
+
+      // Fallback to server-side picker if running locally on macOS, else trigger browser download
       const res = await fetch('/api/system/pick-folder');
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not open folder picker');
-      if (!data.cancelled && data.path) {
+      if (res.ok && !data.cancelled && data.path) {
         const cleanDir = String(data.path).replace(/\/+$/, '');
         setSavePath(`${cleanDir}/${activeFileName}`);
+      } else {
+        handleDownload();
+        setSaveStatus(`Downloaded ${activeFileName} to your browser Downloads folder.`);
       }
     } catch (err) {
-      setSaveStatus(`Error: ${err instanceof Error ? err.message : 'Folder picker failed'}`);
+      if ((err as Error)?.name !== 'AbortError') {
+        handleDownload();
+        setSaveStatus(`Downloaded ${activeFileName} to your browser Downloads folder.`);
+      }
     } finally {
       setBrowsingSave(false);
     }
@@ -395,10 +525,10 @@ export default function App() {
               onClick={resetToOverview}
               className="flex items-center gap-3.5 text-left cursor-pointer"
             >
-              <StudioLogo className="w-10 h-10 shadow-md" />
+              <StudioLogo className="w-12 h-12 shadow-lg" />
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                  <h1 className="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
                     Terr<span className="text-red-500">APS</span>
                   </h1>
                   <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-zinc-950">
@@ -466,9 +596,12 @@ export default function App() {
 
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-7 flex flex-col gap-5">
-                <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-wide uppercase">
-                  <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
-                  One Point Solutions for Terraform
+                <div className="flex items-center gap-3">
+                  <StudioLogo className="w-16 h-16 shadow-xl shrink-0" />
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-wide uppercase">
+                    <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
+                    One Point Solutions for Terraform
+                  </div>
                 </div>
 
                 <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
@@ -571,6 +704,76 @@ export default function App() {
             </div>
           </section>
         )}
+
+        {/* Coming Soon Roadmap Section (shown on Home Page) */}
+        {!scanResult && (
+          <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-6 sm:p-8 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-widest text-red-500">
+                  Product Roadmap
+                </span>
+                <h3 className="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                  Coming Soon to TerrAPS
+                </h3>
+              </div>
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-yellow-400/20 text-yellow-700 dark:text-yellow-300 border border-yellow-400/40">
+                Built for Enterprise Platform Teams
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
+                <div className="w-10 h-10 rounded-xl bg-red-500/15 text-red-500 flex items-center justify-center">
+                  <Blocks className="w-5 h-5" />
+                </div>
+                <h4 className="text-sm font-bold">1-Click Reusable Modules</h4>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Scaffold production-ready, scalable child modules &amp; multi-env workspaces (<code className="font-mono">dev/uat/prod</code>) in one click.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
+                <div className="w-10 h-10 rounded-xl bg-yellow-400/15 text-yellow-500 flex items-center justify-center">
+                  <Network className="w-5 h-5" />
+                </div>
+                <h4 className="text-sm font-bold">Visual Topology Graph</h4>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Interactive dependency map showing VNets, Subnets, VMs, Databases, and Private DNS links before apply.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
+                <div className="w-10 h-10 rounded-xl bg-zinc-900/10 dark:bg-white/10 text-zinc-900 dark:text-white flex items-center justify-center">
+                  <GitPullRequest className="w-5 h-5" />
+                </div>
+                <h4 className="text-sm font-bold">Direct Git PR &amp; CI/CD</h4>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Commit generated <code className="font-mono">tfvars</code> &amp; <code className="font-mono">backend.tf</code> directly to a GitHub or Azure DevOps Pull Request.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 flex flex-col gap-2">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                  <DollarSign className="w-5 h-5" />
+                </div>
+                <h4 className="text-sm font-bold">Plan &amp; FinOps Estimator</h4>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Live <code className="font-mono">terraform validate</code>, plan diff preview, and monthly Azure/AWS/GCP cost estimation.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Hidden cross-platform folder input fallback for Safari/Firefox */}
+        <input
+          ref={folderInputRef}
+          type="file"
+          className="hidden"
+          onChange={handleFallbackFolderInput}
+          {...({ webkitdirectory: '', directory: '', multiple: true } as Record<string, unknown>)}
+        />
 
         {/* Step 1: Source Scanner */}
         <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-5 shadow-sm">

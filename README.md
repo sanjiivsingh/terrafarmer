@@ -65,12 +65,21 @@ npm run dev
 
 Open **http://localhost:5173** in your browser.
 
-### Docker Deployment
+### Docker Deployment (Lightweight v1.1.0)
 
 ```bash
 docker compose up -d --build
-# Runs TerrAPS on http://127.0.0.1:3020
+# Runs TerrAPS (sanjiivsingh/terraps:1.1.0) on http://127.0.0.1:3020
 ```
+
+## Cross-Platform Folder Browsing & Coming Soon
+
+- **Works on Windows, macOS & Linux**: The **Browse** button uses the browser **File System Access API** (`showDirectoryPicker` / `showSaveFilePicker`) with automatic `<input webkitdirectory>` fallback, uploading only `.tf` / `.tfvars` files to `POST /api/source/upload-scan` so remote users on any OS can scan and save directly to their local machine.
+- **Coming Soon**:
+  - 1-Click Reusable Module & Multi-Environment Scaffolding (`dev/uat/prod`)
+  - Interactive Cloud Architecture & Dependency Graph
+  - Direct GitHub / Azure DevOps Pull Request & CI/CD Export
+  - Live `terraform plan` Diff & FinOps Cost Estimator
 
 ---
 
@@ -78,6 +87,7 @@ docker compose up -d --build
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
+| `/api/source/upload-scan` | `POST` | Cross-platform browser folder scan accepting uploaded `.tf` / `.tfvars` files from any OS. |
 | `/api/system/pick-folder` | `GET` | Opens native macOS Finder folder picker and returns the selected absolute path. |
 | `/api/source/scan` | `POST` | Scans a local directory or shallow-clones a GitHub URL and returns discovered Terraform roots. |
 | `/api/env/schema` | `GET` | Parses `variables.tf`, `*.tfvars`, `backend`, and `required_providers` in the selected directory. |

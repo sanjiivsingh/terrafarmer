@@ -1,6 +1,6 @@
 {
   "name": "terraps",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "TerrAPS — One Point Solutions for Terraform (Universal terraform.tfvars, backend.tf & provider.tf Studio)",
   "type": "module",
   "scripts": {

@@ -11,11 +11,24 @@ body {
   margin: 0;
 }
 
+@keyframes terrapsFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.terraps-logo-anim {
+  animation: terrapsFloat 3.6s ease-in-out infinite;
+}
+
 /* Accessible focus ring */
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 button:focus-visible {
-  outline: 2px solid #6366f1;
+  outline: 2px solid #ef4444;
   outline-offset: 2px;
 }
