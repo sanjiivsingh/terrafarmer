@@ -1,7 +1,7 @@
 {
-  "name": "tfvars-studio",
+  "name": "terraps",
   "version": "1.0.0",
-  "description": "Universal Terraform tfvars Studio — Scan any GitHub repo or local Terraform folder, generate dynamic smart forms from variables.tf, preview HCL, and save anywhere.",
+  "description": "TerrAPS — One Point Solutions for Terraform (Universal terraform.tfvars, backend.tf & provider.tf Studio)",
   "type": "module",
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",

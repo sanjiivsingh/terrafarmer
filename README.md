@@ -1,32 +1,32 @@
 <div align="center">
 
-# TerraForge Studio
+# TerrAPS
 
-**Universal Terraform Variables (`terraform.tfvars`), Remote State (`backend.tf`) & Provider Versioning (`provider.tf`) Studio**
+**One Point Solutions for Terraform — Universal `terraform.tfvars`, `backend.tf` & `provider.tf` Studio**
 
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Terraform HCL2](https://img.shields.io/badge/HCL2-@cdktf%2Fhcl2json-7B42BC?style=flat-square&logo=terraform&logoColor=white)](https://www.terraform.io/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-09090B?style=flat-square&logo=nodedotjs&logoColor=FACC15)](https://nodejs.org/)
+[![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-EF4444?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-FACC15?style=flat-square&logo=tailwindcss&logoColor=black)](https://tailwindcss.com/)
+[![Terraform HCL2](https://img.shields.io/badge/HCL2-@cdktf%2Fhcl2json-DC2626?style=flat-square&logo=terraform&logoColor=white)](https://www.terraform.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-09090B?style=flat-square)](./LICENSE)
 
-![TerraForge Studio Preview](./docs/terraforge-studio-preview.png)
+![TerrAPS Preview](./docs/terraps-preview.png)
 
 </div>
 
 ---
 
-## Overview
+## What TerrAPS Delivers
 
-**TerraForge Studio** is a universal, self-service Terraform configuration portal that eliminates hand-editing HCL files. Point it at **any GitHub repository URL** or **local Terraform directory** (including via native **Browse** folder picker)—even projects where no `terraform.tfvars`, `backend.tf`, or `provider.tf` exists yet—and it automatically:
+**TerrAPS** (*One Point Solutions for Terraform*) is a universal, self-service Infrastructure-as-Code studio that eliminates hand-editing HCL files. Point it at **any GitHub repository URL** or **local Terraform directory** (including via native **Browse** folder picker)—even projects where no `terraform.tfvars`, `backend.tf`, or `provider.tf` exists yet—and it delivers:
 
-1. **Discovers all Terraform roots** (`environments/dev`, `environments/prod`, root `.`, or modules) containing `variable` blocks.
-2. **Generates & Edits `terraform.tfvars`**:
+1. **Universal Terraform Root Discovery**: Recursively scans repositories and presents discovered roots in an expandable folder-wise tree (`environments/`, `modules/`, or `.`).
+2. **Smart `terraform.tfvars` Studio**:
    - Parses `variables.tf` (and any `*.tf` variable files) via `@cdktf/hcl2json`, supporting primitives, `bool` dropdowns, `list`, `map`, `object`, `optional(type, default)`, and nested `map(object({...}))` structures.
-   - Sorts resources in **cloud provisioning dependency order** with cloud resource icons, smart sequential key auto-naming (`subnet1`, `subnet2` → `subnet3`), relational `*_key` dropdowns, focused single-variable editing, and live HCL preview.
-3. **Configures Remote State (`backend.tf`)**:
+   - Sorts resources in **cloud provisioning dependency order** inside expandable tiers with cloud resource icons, smart sequential key auto-naming (`subnet1`, `subnet2` → `subnet3`), relational `*_key` dropdowns, focused single-variable editing, and live HCL preview.
+3. **Remote State Configurator (`backend.tf`)**:
    - Scans existing `terraform { backend "..." { ... } }` blocks for editing, or generates a brand-new `backend.tf` with templates for **`azurerm`**, **`s3`**, **`gcs`**, **`remote`**, and **`local`**.
-4. **Manages Provider Versions (`provider.tf`)**:
+4. **Provider & Version Manager (`provider.tf`)**:
    - Scans existing `required_version` and `required_providers` blocks so you can update versions, add official provider presets (`azurerm`, `aws`, `google`, `http`, `random`, `kubernetes`, `helm`), and save clean HCL anywhere.
 
 ---
@@ -35,7 +35,7 @@
 
 ```mermaid
 flowchart LR
-  UI["React 19 + Tailwind v4 UI<br/>(tfvars, backend.tf, provider.tf Tabs)"]
+  UI["React 19 + Tailwind v4 UI<br/>(TerrAPS Landing + tfvars / backend.tf / provider.tf Tabs)"]
   API["Express API Server<br/>(/api/source/scan, /api/env/schema, /api/tfvars/save)"]
   SRC["Source Loader<br/>(Native Folder Picker / Local Path / Git Clone)"]
   AST["HCL2 Parsers<br/>(hclSchema.js + hclInfraBlocks.js)"]
@@ -52,8 +52,8 @@ flowchart LR
 ## Quick Start
 
 ```bash
-git clone https://github.com/sanjiivsingh/tfvars-studio.git
-cd tfvars-studio
+git clone https://github.com/sanjiivsingh/terraps.git
+cd terraps
 
 # Install server and client dependencies
 npm install
@@ -65,12 +65,11 @@ npm run dev
 
 Open **http://localhost:5173** in your browser.
 
-### Production Build
+### Docker Deployment
 
 ```bash
-npm run build
-npm start
-# Serves both API and built React UI on http://localhost:4000
+docker compose up -d --build
+# Runs TerrAPS on http://127.0.0.1:3020
 ```
 
 ---
