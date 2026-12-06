@@ -158,10 +158,35 @@ app.post('/api/source/scan', async (req, res) => {
       await execFileAsync('git', args, { timeout: 60000 });
       rootPath = cloneDir;
     } else {
-      const resolved = path.resolve(trimmed);
-      const stat = await fs.stat(resolved);
-      if (!stat.isDirectory()) {
-        return res.status(400).json({ error: 'Provided local path is not a directory' });
+      let resolved = path.resolve(trimmed);
+      let exists = false;
+      try {
+        const stat = await fs.stat(resolved);
+        exists = stat.isDirectory();
+      } catch {
+        exists = false;
+      }
+
+      // Translate host Mac path to container /workspace mount when running in Docker
+      if (!exists && trimmed.startsWith('/Users/sanjeevsingh/DevOps/Terraform')) {
+        const relFromHost = trimmed.slice('/Users/sanjeevsingh/DevOps/Terraform'.length).replace(/^\/+/, '');
+        const mapped = path.resolve('/workspace', relFromHost);
+        try {
+          const stat = await fs.stat(mapped);
+          if (stat.isDirectory()) {
+            resolved = mapped;
+            exists = true;
+          }
+        } catch {
+          exists = false;
+        }
+      }
+
+      if (!exists) {
+        return res.status(400).json({
+          error:
+            'Folder not accessible directly on server. If you are on Windows or macOS, click "Browse" to select and scan your local folder.',
+        });
       }
       rootPath = resolved;
     }

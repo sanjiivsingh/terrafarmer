@@ -882,6 +882,12 @@ export default function App() {
               </button>
             </div>
 
+            {sourceMode === 'local' && (
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Using Windows, macOS, or Linux? Click <strong className="text-zinc-700 dark:text-zinc-200">Browse</strong> to select any local Terraform folder on your computer.
+              </p>
+            )}
+
             {scanError && (
               <div role="alert" className="text-xs text-red-500 font-medium">
                 {scanError}
