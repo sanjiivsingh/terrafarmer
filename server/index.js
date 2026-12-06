@@ -1,0 +1,251 @@
+import express from 'express';
+import cors from 'cors';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { parse } from '@cdktf/hcl2json';
+import { loadDirectorySchema } from './hclSchema.js';
+import { serializeTfvars } from './hclSerializer.js';
+import { getFieldHint } from './hints.js';
+
+const execFileAsync = promisify(execFile);
+const app = express();
+const PORT = process.env.PORT || 4000;
+
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));
+
+// In-memory registry of scanned sources (sourceId -> { rootPath, mode, repoUrl })
+const sources = new Map();
+
+function attachHintsToTypeNode(typeNode) {
+  if (!typeNode) return typeNode;
+  if (typeNode.kind === 'object') {
+    return {
+      ...typeNode,
+      fields: typeNode.fields.map((f) => ({
+        ...f,
+        ...getFieldHint(f.name),
+        typeNode: attachHintsToTypeNode(f.typeNode),
+      })),
+    };
+  }
+  if (typeNode.kind === 'map' || typeNode.kind === 'list') {
+    return {
+      ...typeNode,
+      elem: attachHintsToTypeNode(typeNode.elem),
+    };
+  }
+  return typeNode;
+}
+
+/**
+ * Recursively find all directories containing *.tf files with variable blocks.
+ */
+async function discoverTerraformRoots(rootDir, currentDir = rootDir, results = []) {
+  const entries = await fs.readdir(currentDir, { withFileTypes: true });
+  const tfFiles = entries.filter((e) => e.isFile() && e.name.endsWith('.tf'));
+
+  if (tfFiles.length > 0) {
+    let variableCount = 0;
+    for (const f of tfFiles) {
+      try {
+        const content = await fs.readFile(path.join(currentDir, f.name), 'utf8');
+        const parsed = await parse(f.name, content);
+        if (parsed?.variable && typeof parsed.variable === 'object') {
+          variableCount += Object.keys(parsed.variable).length;
+        }
+      } catch {
+        // Ignore unparseable files
+      }
+    }
+
+    if (variableCount > 0) {
+      const relPath = path.relative(rootDir, currentDir) || '.';
+      const hasTfvars = entries.some(
+        (e) => e.isFile() && (e.name === 'terraform.tfvars' || e.name.endsWith('.tfvars'))
+      );
+      const tfvarsFile =
+        entries.find((e) => e.isFile() && e.name === 'terraform.tfvars')?.name ||
+        entries.find((e) => e.isFile() && e.name.endsWith('.tfvars'))?.name ||
+        null;
+
+      results.push({
+        relPath,
+        absPath: currentDir,
+        variableCount,
+        hasTfvars,
+        tfvarsFile,
+      });
+    }
+  }
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (
+      entry.name === '.git' ||
+      entry.name === '.terraform' ||
+      entry.name === 'node_modules'
+    ) {
+      continue;
+    }
+    await discoverTerraformRoots(rootDir, path.join(currentDir, entry.name), results);
+  }
+
+  return results;
+}
+
+/**
+ * POST /api/source/scan
+ * Body: { mode: 'local' | 'github', pathOrUrl: string, branch?: string }
+ */
+app.post('/api/source/scan', async (req, res) => {
+  try {
+    const { mode, pathOrUrl, branch } = req.body || {};
+    if (!pathOrUrl || typeof pathOrUrl !== 'string') {
+      return res.status(400).json({ error: 'pathOrUrl is required' });
+    }
+
+    let rootPath;
+    const trimmed = pathOrUrl.trim();
+
+    if (mode === 'github' || /^https?:\/\/|^git@/i.test(trimmed)) {
+      const repoHash = crypto.createHash('sha1').update(`${trimmed}@${branch || 'default'}`).digest('hex').slice(0, 12);
+      const cloneDir = path.join(os.tmpdir(), 'tfvars-studio-repos', repoHash);
+      await fs.rm(cloneDir, { recursive: true, force: true });
+      await fs.mkdir(path.dirname(cloneDir), { recursive: true });
+
+      const args = ['clone', '--depth', '1'];
+      if (branch && branch.trim()) {
+        args.push('--branch', branch.trim());
+      }
+      args.push(trimmed, cloneDir);
+
+      await execFileAsync('git', args, { timeout: 60000 });
+      rootPath = cloneDir;
+    } else {
+      const resolved = path.resolve(trimmed);
+      const stat = await fs.stat(resolved);
+      if (!stat.isDirectory()) {
+        return res.status(400).json({ error: 'Provided local path is not a directory' });
+      }
+      rootPath = resolved;
+    }
+
+    const environments = await discoverTerraformRoots(rootPath);
+    environments.sort((a, b) => {
+      // Prioritize environments/* over modules/*
+      const aIsMod = a.relPath.startsWith('modules');
+      const bIsMod = b.relPath.startsWith('modules');
+      if (aIsMod !== bIsMod) return aIsMod ? 1 : -1;
+      return a.relPath.localeCompare(b.relPath);
+    });
+
+    const sourceId = crypto.randomUUID();
+    sources.set(sourceId, {
+      rootPath,
+      mode: mode || (/^https?:\/\/|^git@/i.test(trimmed) ? 'github' : 'local'),
+      pathOrUrl: trimmed,
+    });
+
+    res.json({
+      sourceId,
+      rootPath,
+      environments,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to scan repository' });
+  }
+});
+
+/**
+ * GET /api/env/schema?sourceId=...&relPath=...
+ */
+app.get('/api/env/schema', async (req, res) => {
+  try {
+    const { sourceId, relPath } = req.query;
+    const src = sources.get(sourceId);
+    if (!src) {
+      return res.status(404).json({ error: 'Source session not found. Please scan again.' });
+    }
+
+    const targetDir = path.resolve(src.rootPath, String(relPath || '.'));
+    if (!targetDir.startsWith(src.rootPath)) {
+      return res.status(400).json({ error: 'Invalid relative path' });
+    }
+
+    const schemaData = await loadDirectorySchema(targetDir);
+    const enrichedVars = schemaData.variables.map((v) => ({
+      ...v,
+      ...getFieldHint(v.name),
+      typeNode: attachHintsToTypeNode(v.typeNode),
+    }));
+
+    res.json({
+      targetDir,
+      relPath: String(relPath || '.'),
+      sourceMode: src.mode,
+      hasTfvars: schemaData.hasTfvars,
+      tfvarsFile: schemaData.tfvarsFile,
+      suggestedSavePath: path.join(targetDir, schemaData.tfvarsFile || 'terraform.tfvars'),
+      variables: enrichedVars,
+      initialValues: schemaData.initialValues,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to parse Terraform schema' });
+  }
+});
+
+/**
+ * POST /api/hcl/preview
+ */
+app.post('/api/hcl/preview', (req, res) => {
+  try {
+    const { variables, values } = req.body || {};
+    const hcl = serializeTfvars(variables || [], values || {});
+    res.json({ hcl });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to serialize HCL' });
+  }
+});
+
+/**
+ * POST /api/tfvars/save
+ * Body: { targetPath: string, hcl: string }
+ */
+app.post('/api/tfvars/save', async (req, res) => {
+  try {
+    const { targetPath, hcl } = req.body || {};
+    if (!targetPath || typeof targetPath !== 'string') {
+      return res.status(400).json({ error: 'targetPath is required' });
+    }
+    const resolved = path.resolve(targetPath.trim());
+    await fs.mkdir(path.dirname(resolved), { recursive: true });
+    await fs.writeFile(resolved, hcl || '', 'utf8');
+    res.json({
+      savedPath: resolved,
+      bytes: Buffer.byteLength(hcl || '', 'utf8'),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to write terraform.tfvars' });
+  }
+});
+
+// Serve built client in production
+const clientDist = path.resolve('client/dist');
+app.use(express.static(clientDist));
+app.get('*', async (_req, res, next) => {
+  try {
+    await fs.access(path.join(clientDist, 'index.html'));
+    res.sendFile(path.join(clientDist, 'index.html'));
+  } catch {
+    next();
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`tfvars-studio API running on http://localhost:${PORT}`);
+});
