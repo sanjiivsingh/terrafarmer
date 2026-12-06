@@ -62,8 +62,80 @@ body {
   animation: pricePop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes apexLayerBottom {
+  0% {
+    opacity: 0;
+    transform: translateY(42px) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes apexLayerMid {
+  0%, 18% {
+    opacity: 0;
+    transform: translateY(-48px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes apexLayerTop {
+  0%, 36% {
+    opacity: 0;
+    transform: translateY(-56px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes apexSparkIn {
+  0%, 72% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  88% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.apex-layer-1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: apexLayerBottom 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apex-layer-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: apexLayerMid 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apex-layer-3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: apexLayerTop 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apex-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: apexSparkIn 1.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .terraps-logo-anim {
-  animation: terrapsFloat 3.6s ease-in-out infinite;
+  animation: terrapsFloat 3.6s ease-in-out 1.3s infinite;
 }
 
 .group:hover .anim-dash-flow {

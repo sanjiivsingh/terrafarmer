@@ -1,23 +1,27 @@
 import React from 'react';
 
 /**
- * Premium TerrAPS (One Point Solutions for Terraform) brand logo
- * Bold Obsidian Black + Crimson Red + Electric Yellow + Crisp White palette with subtle float & spark animation.
+ * Premium TerrAPS (One Point Solutions for Terraform) Concept C — Apex Stack Logo
+ * Bottom White foundation, Middle Yellow platform, Top Red apex + Corner Spark
+ * Animates sequentially into the final stacked logo on load.
  */
 export const StudioLogo: React.FC<{ className?: string }> = ({ className = 'w-12 h-12' }) => (
-  <svg viewBox="0 0 48 48" fill="none" className={`terraps-logo-anim transition-transform duration-300 hover:scale-105 ${className}`} aria-hidden="true">
-    <rect width="48" height="48" rx="13" fill="#09090B" />
-    <rect x="1" y="1" width="46" height="46" rx="12" stroke="#EF4444" strokeOpacity="0.6" strokeWidth="1.6" />
-    {/* Top-left Crimson Red block */}
-    <path d="M12 13.5L21 18.5V27.5L12 22.5V13.5Z" fill="#EF4444" />
-    {/* Top-right Electric Yellow block */}
-    <path d="M24 18.5L33 13.5V22.5L24 27.5V18.5Z" fill="#FACC15" />
-    {/* Bottom-right Crisp White block */}
-    <path d="M24 29.5L33 24.5V33.5L24 38.5V29.5Z" fill="#FFFFFF" />
-    {/* Bottom-left Crimson Accent block */}
-    <path d="M12 24.5L21 29.5V38.5L12 33.5V24.5Z" fill="#DC2626" fillOpacity="0.78" />
-    {/* Animated Spark dot */}
-    <circle cx="37.5" cy="10.5" r="2.8" fill="#FACC15" className="animate-pulse" />
+  <svg
+    viewBox="0 0 512 512"
+    fill="none"
+    className={`terraps-logo-anim transition-transform duration-300 hover:scale-105 ${className}`}
+    aria-hidden="true"
+  >
+    <rect width="512" height="512" rx="112" fill="#09090B" />
+    <rect x="8" y="8" width="496" height="496" rx="104" stroke="#EF4444" strokeOpacity="0.6" strokeWidth="6" />
+    {/* Layer 1: Crisp White Foundation */}
+    <path d="M96 346L256 266L416 346L256 426L96 346Z" fill="#FFFFFF" className="apex-layer-1" />
+    {/* Layer 2: Electric Yellow Middle Platform */}
+    <path d="M124 256L256 190L388 256L256 322L124 256Z" fill="#FACC15" className="apex-layer-2" />
+    {/* Layer 3: Crimson Red Top Apex */}
+    <path d="M156 168L256 96L356 168L256 218L156 168Z" fill="#EF4444" className="apex-layer-3" />
+    {/* Corner Yellow Spark */}
+    <circle cx="408" cy="108" r="20" fill="#FACC15" className="apex-spark" />
   </svg>
 );
 

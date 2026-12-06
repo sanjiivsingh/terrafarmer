@@ -25,14 +25,13 @@
     <line x1="960" y1="0" x2="960" y2="640"/>
   </g>
 
-  <!-- TerrAPS Emblem -->
-  <g transform="translate(88, 120)">
-    <rect width="112" height="112" rx="28" fill="#18181B" stroke="#EF4444" stroke-width="2.5"/>
-    <path d="M28 31L49 42.5V63.5L28 52V31Z" fill="#EF4444"/>
-    <path d="M56 42.5L77 31V52L56 63.5V42.5Z" fill="#FACC15"/>
-    <path d="M56 68L77 56.5V77.5L56 89V68Z" fill="#FFFFFF"/>
-    <path d="M28 56.5L49 68V89L28 77.5V56.5Z" fill="#DC2626" fill-opacity="0.72"/>
-    <circle cx="88" cy="24" r="5.5" fill="#FACC15"/>
+  <!-- TerrAPS Concept C (Apex Stack) Emblem -->
+  <g transform="translate(88, 114) scale(0.24)">
+    <rect width="512" height="512" rx="112" fill="#18181B" stroke="#EF4444" stroke-width="10"/>
+    <path d="M96 346L256 266L416 346L256 426L96 346Z" fill="#FFFFFF"/>
+    <path d="M124 256L256 190L388 256L256 322L124 256Z" fill="#FACC15"/>
+    <path d="M156 168L256 96L356 168L256 218L156 168Z" fill="#EF4444"/>
+    <circle cx="408" cy="108" r="20" fill="#FACC15"/>
   </g>
 
   <!-- Badge -->
