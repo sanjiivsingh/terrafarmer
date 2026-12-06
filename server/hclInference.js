@@ -98,7 +98,7 @@ function inferFromRawUsage(varName, rawText) {
     };
   }
 
-  // 2. for k, v in var.x -> map(object({...})) or map(any)
+  // 2. for k, v in var.x or for_each = var.x -> map(object({...}))
   const loopFields = extractLoopItemFields(rawText, escaped);
   if (loopFields.length > 0) {
     return {
@@ -111,7 +111,7 @@ function inferFromRawUsage(varName, rawText) {
             required: true,
             hasDefault: false,
             defaultValue: undefined,
-            typeNode: { kind: 'primitive', type: inferFieldPrimitive(fname) },
+            typeNode: inferFieldTypeNode(fname),
           })),
         },
       },
@@ -146,7 +146,7 @@ function inferFromRawUsage(varName, rawText) {
           required: true,
           hasDefault: false,
           defaultValue: undefined,
-          typeNode: { kind: 'primitive', type: inferFieldPrimitive(fname) },
+          typeNode: inferFieldTypeNode(fname),
         })),
       },
       typeRaw: `object({ ${fieldList.join(', ')} })`,
@@ -187,11 +187,21 @@ function inferFromRawUsage(varName, rawText) {
   return null;
 }
 
-function inferFieldPrimitive(fieldName) {
+function inferFieldTypeNode(fieldName) {
   const n = fieldName.toLowerCase();
-  if (/^(enabled|.*_enabled|public_network_access|disable_.*)$/.test(n)) return 'bool';
-  if (/^(port|priority|count|size_gb|storage_mb|subnet_num|subnet_prefix|max_bid_price)$/.test(n)) return 'number';
-  return 'string';
+  if (/^(tags|labels|annotations|app_settings|env_vars|metadata|secrets)$/.test(n)) {
+    return { kind: 'map', elem: { kind: 'primitive', type: 'string' } };
+  }
+  if (/^(address_space|address_prefixes|cidr_blocks|dns_servers|zones|availability_zones)$/.test(n)) {
+    return { kind: 'list', elem: { kind: 'primitive', type: 'string' } };
+  }
+  if (/^(enabled|.*_enabled|public_network_access|disable_.*)$/.test(n)) {
+    return { kind: 'primitive', type: 'bool' };
+  }
+  if (/^(port|priority|count|size_gb|storage_mb|subnet_num|subnet_prefix|max_bid_price)$/.test(n)) {
+    return { kind: 'primitive', type: 'number' };
+  }
+  return { kind: 'primitive', type: 'string' };
 }
 
 /**
@@ -299,7 +309,7 @@ async function inferFromChildModules(rootDir, parsedBlocks, rawText) {
                     required: true,
                     hasDefault: false,
                     defaultValue: undefined,
-                    typeNode: { kind: 'primitive', type: inferFieldPrimitive(f) },
+                    typeNode: inferFieldTypeNode(f),
                   })),
                 },
               },
