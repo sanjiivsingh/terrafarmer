@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { Eye, EyeOff, Plus, Trash2, Info } from 'lucide-react';
 import type { TypeNode } from '../types';
+import { ResourceIcon } from './ResourceIcon';
 
 interface FieldRendererProps {
   name: string;
@@ -34,6 +35,56 @@ function buildEmptyFromNode(node: TypeNode): unknown {
     return obj;
   }
   return '';
+}
+
+/**
+ * Predict a relevant next map key based on existing keys or resource type.
+ * e.g., ["subnet1", "subnet2"] -> "subnet3"
+ * e.g., ["linux_vm_01"] -> "linux_vm_02"
+ * e.g., [] on subnet_config -> "subnet1"
+ */
+function suggestNextKey(fieldName: string, existingKeys: string[]): string {
+  const existingSet = new Set(existingKeys);
+
+  if (existingKeys.length > 0) {
+    const lastKey = existingKeys[existingKeys.length - 1];
+    const match = lastKey.match(/^(.*?)(\d+)$/);
+    if (match) {
+      const prefix = match[1];
+      const numStr = match[2];
+      let nextNum = parseInt(numStr, 10) + 1;
+      let candidate = `${prefix}${String(nextNum).padStart(numStr.length, '0')}`;
+      while (existingSet.has(candidate)) {
+        nextNum++;
+        candidate = `${prefix}${String(nextNum).padStart(numStr.length, '0')}`;
+      }
+      return candidate;
+    }
+
+    let suffix = 2;
+    let candidate = `${lastKey}${suffix}`;
+    while (existingSet.has(candidate)) {
+      suffix++;
+      candidate = `${lastKey}${suffix}`;
+    }
+    return candidate;
+  }
+
+  const n = fieldName.toLowerCase();
+  let base = 'entry';
+  if (/resource_group|rg/.test(n)) base = 'rg';
+  else if (/virtual_network|vnet|vpc/.test(n)) base = 'vnet';
+  else if (/subnet/.test(n)) base = 'subnet';
+  else if (/virtual_machine|vm/.test(n)) base = 'vm';
+  else if (/nsg|rule/.test(n)) base = 'rule';
+  else if (/dns/.test(n)) base = 'dns';
+  else if (/postgres|psql|sql|database|db/.test(n)) base = 'db';
+  else if (/webapp|app/.test(n)) base = 'webapp';
+  else if (/tag/.test(n)) return 'owner';
+
+  let idx = 1;
+  while (existingSet.has(`${base}${idx}`)) idx++;
+  return `${base}${idx}`;
 }
 
 export const FieldRenderer: React.FC<FieldRendererProps> = ({
@@ -269,7 +320,8 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
     const objVal = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
     return (
       <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 bg-slate-50/40 dark:bg-slate-900/30">
-        <legend className="px-2 text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
+        <legend className="px-2 text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1.5">
+          <ResourceIcon name={name} className="w-3.5 h-3.5" />
           {name}
         </legend>
         {helpText && <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">{helpText}</p>}
@@ -308,10 +360,12 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
   if (typeNode.kind === 'map') {
     const mapVal = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
     const entries = Object.entries(mapVal);
+    const existingKeys = entries.map(([k]) => k);
+    const predictedNextKey = suggestNextKey(name, existingKeys);
     const isPrimitiveMap = !typeNode.elem || typeNode.elem.kind === 'primitive';
 
     const handleAddKey = () => {
-      const cleanKey = newKeyInput.trim() || `item_${entries.length + 1}`;
+      const cleanKey = newKeyInput.trim() || predictedNextKey;
       if (Object.prototype.hasOwnProperty.call(mapVal, cleanKey)) return;
       onChange({
         ...mapVal,
@@ -323,26 +377,29 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
-              {name} ({entries.length})
-            </span>
-            {helpText && <p className="text-xs text-slate-500 dark:text-slate-400">{helpText}</p>}
+          <div className="flex items-center gap-2">
+            <ResourceIcon name={name} className="w-4 h-4 shrink-0" />
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                {name} ({entries.length})
+              </span>
+              {helpText && <p className="text-xs text-slate-500 dark:text-slate-400">{helpText}</p>}
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <input
               type="text"
               value={newKeyInput}
               onChange={(e) => setNewKeyInput(e.target.value)}
-              placeholder="New key (e.g. item_01)"
+              placeholder={`Next: ${predictedNextKey}`}
               className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100"
             />
             <button
               type="button"
               onClick={handleAddKey}
-              className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500"
+              className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Add
+              <Plus className="w-3.5 h-3.5" /> Add {newKeyInput.trim() || predictedNextKey}
             </button>
           </div>
         </div>

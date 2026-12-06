@@ -1,20 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Copy,
   Download,
+  Eye,
   FolderOpen,
   GitBranch,
   Layers,
+  LayoutGrid,
   Moon,
   Save,
   Search,
-  Sparkles,
   Sun,
 } from 'lucide-react';
 import type { DiscoveredEnv, ScanResponse, SchemaResponse, TerraformVariable } from './types';
 import { FieldRenderer } from './components/FieldRenderer';
+import { ResourceIcon, StudioLogo } from './components/ResourceIcon';
 
 export default function App() {
   const [dark, setDark] = useState(true);
@@ -29,9 +33,12 @@ export default function App() {
   const [schemaData, setSchemaData] = useState<SchemaResponse | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [activeVarName, setActiveVarName] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'focused' | 'all'>('focused');
+  const [previewMode, setPreviewMode] = useState<'focused' | 'full'>('focused');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [hclPreview, setHclPreview] = useState('');
+  const [fullHclPreview, setFullHclPreview] = useState('');
+  const [focusedHclPreview, setFocusedHclPreview] = useState('');
   const [savePath, setSavePath] = useState('');
   const [saveStatus, setSaveStatus] = useState<string>('');
   const [copied, setCopied] = useState(false);
@@ -41,24 +48,35 @@ export default function App() {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   }, [dark]);
 
-  // Live HCL preview whenever values or schema change
+  // Live HCL preview (both full file for Save/Download and focused variable for inspection)
   useEffect(() => {
     if (!schemaData) return;
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch('/api/hcl/preview', {
+        const fullRes = await fetch('/api/hcl/preview', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ variables: schemaData.variables, values }),
         });
-        const data = await res.json();
-        if (data.hcl) setHclPreview(data.hcl);
+        const fullData = await fullRes.json();
+        if (fullData.hcl) setFullHclPreview(fullData.hcl);
+
+        const activeVar = schemaData.variables.find((v) => v.name === activeVarName);
+        if (activeVar) {
+          const focusRes = await fetch('/api/hcl/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ variables: [activeVar], values }),
+          });
+          const focusData = await focusRes.json();
+          if (focusData.hcl) setFocusedHclPreview(focusData.hcl);
+        }
       } catch {
         // Ignore transient preview errors
       }
-    }, 120);
+    }, 100);
     return () => clearTimeout(timer);
-  }, [schemaData, values]);
+  }, [schemaData, values, activeVarName]);
 
   const handleScan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,9 +134,23 @@ export default function App() {
       (v) =>
         v.name.toLowerCase().includes(q) ||
         v.description.toLowerCase().includes(q) ||
-        v.typeRaw.toLowerCase().includes(q)
+        v.typeRaw.toLowerCase().includes(q) ||
+        (v.tierLabel || '').toLowerCase().includes(q)
     );
   }, [schemaData, searchQuery]);
+
+  const displayedVars = useMemo(() => {
+    if (viewMode === 'all') return filteredVars;
+    const found = filteredVars.find((v) => v.name === activeVarName);
+    return found ? [found] : filteredVars.slice(0, 1);
+  }, [filteredVars, viewMode, activeVarName]);
+
+  const activeIndex = filteredVars.findIndex((v) => v.name === activeVarName);
+
+  const displayedHcl =
+    previewMode === 'focused' && viewMode === 'focused' && focusedHclPreview
+      ? focusedHclPreview
+      : fullHclPreview;
 
   const handleSaveToPath = async () => {
     setSaveStatus('');
@@ -126,7 +158,7 @@ export default function App() {
       const res = await fetch('/api/tfvars/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetPath: savePath, hcl: hclPreview }),
+        body: JSON.stringify({ targetPath: savePath, hcl: fullHclPreview }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Save failed');
@@ -137,7 +169,7 @@ export default function App() {
   };
 
   const handleDownload = () => {
-    const blob = new Blob([hclPreview], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([fullHclPreview], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -147,40 +179,66 @@ export default function App() {
   };
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(hclPreview);
+    await navigator.clipboard.writeText(displayedHcl);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm">
-              <Sparkles className="w-5 h-5" />
-            </div>
+            <StudioLogo className="w-9 h-9 shadow-sm" />
             <div>
-              <h1 className="text-base font-bold tracking-tight">tfvars Studio</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold tracking-tight">tfvars Studio</h1>
+                <span className="hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+                  Enterprise IaC
+                </span>
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Universal Terraform Variable Scanner &amp; HCL Generator
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setDark((d) => !d)}
-            aria-label="Toggle color theme"
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900"
-          >
-            {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
-          </button>
+          <div className="flex items-center gap-3">
+            <a
+              href="https://github.com/sanjiivsingh"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden md:inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+            >
+              <span>Developed by</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200">Sanjeev Singh</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => setDark((d) => !d)}
+              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium cursor-pointer"
+            >
+              {dark ? (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 text-slate-700" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
         {/* Step 1: Source Scanner */}
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-xs">
           <form onSubmit={handleScan} className="flex flex-col gap-4">
@@ -189,7 +247,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSourceMode('local')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     sourceMode === 'local'
                       ? 'bg-indigo-600 text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -205,7 +263,7 @@ export default function App() {
                       setPathOrUrl('https://github.com/sanjiivsingh/nextops-azure-paas-infra');
                     }
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     sourceMode === 'github'
                       ? 'bg-indigo-600 text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -223,7 +281,7 @@ export default function App() {
                     setSourceMode('local');
                     setPathOrUrl('/Users/sanjeevsingh/DevOps/Terraform/nextops/infra-nextops');
                   }}
-                  className="underline hover:text-indigo-500"
+                  className="underline hover:text-indigo-500 cursor-pointer"
                 >
                   infra-nextops (local)
                 </button>
@@ -234,7 +292,7 @@ export default function App() {
                     setSourceMode('github');
                     setPathOrUrl('https://github.com/sanjiivsingh/nextops-azure-paas-infra');
                   }}
-                  className="underline hover:text-indigo-500"
+                  className="underline hover:text-indigo-500 cursor-pointer"
                 >
                   nextops (GitHub)
                 </button>
@@ -300,7 +358,7 @@ export default function App() {
                       key={env.relPath}
                       type="button"
                       onClick={() => handleSelectEnv(scanResult.sourceId, env)}
-                      className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition ${
+                      className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
                         active
                           ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200'
                           : 'border-slate-200 dark:border-slate-800 hover:border-indigo-400'
@@ -328,11 +386,32 @@ export default function App() {
           )}
         </section>
 
-        {/* Main Workspace: Sidebar + Form + Live HCL Preview */}
+        {/* Main Workspace: Sidebar + Focused Form + Live HCL Preview */}
         {schemaData && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Sidebar: Variables Index */}
+            {/* Left Sidebar: Dependency-Ordered Resource Tabs */}
             <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 lg:sticky lg:top-20">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Dependency Order
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setViewMode((m) => (m === 'focused' ? 'all' : 'focused'))}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-slate-700 dark:text-slate-300 cursor-pointer"
+                >
+                  {viewMode === 'focused' ? (
+                    <>
+                      <LayoutGrid className="w-3 h-3" /> Show All
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3 h-3" /> Focus One
+                    </>
+                  )}
+                </button>
+              </div>
+
               <search className="relative mb-3 block">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
@@ -344,39 +423,63 @@ export default function App() {
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-1.5 text-xs"
                 />
               </search>
-              <nav aria-label="Variables" className="flex flex-col gap-1 max-h-[65vh] overflow-y-auto">
-                {filteredVars.map((v: TerraformVariable) => (
-                  <a
-                    key={v.name}
-                    href={`#var-${v.name}`}
-                    onClick={() => setActiveVarName(v.name)}
-                    className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition ${
-                      activeVarName === v.name
-                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
-                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <span className="font-mono truncate">{v.name}</span>
-                    <span className="text-[10px] text-slate-400 ml-2 shrink-0">
-                      {v.typeNode.kind === 'primitive' ? v.typeNode.type : v.typeNode.kind}
-                    </span>
-                  </a>
-                ))}
+
+              <nav aria-label="Variables" className="flex flex-col gap-1 max-h-[62vh] overflow-y-auto pr-1">
+                {filteredVars.map((v: TerraformVariable, idx) => {
+                  const prevTier = idx > 0 ? filteredVars[idx - 1].tierLabel : null;
+                  const showTierHeader = v.tierLabel && v.tierLabel !== prevTier;
+                  const isActive = activeVarName === v.name && viewMode === 'focused';
+                  return (
+                    <React.Fragment key={v.name}>
+                      {showTierHeader && (
+                        <div className="mt-2.5 mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          {v.tierLabel}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveVarName(v.name);
+                          setViewMode('focused');
+                        }}
+                        className={`w-full text-left flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition cursor-pointer ${
+                          isActive
+                            ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-200 font-semibold ring-1 ring-indigo-500/30'
+                            : 'hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <ResourceIcon name={v.name} className="w-4 h-4 shrink-0" />
+                          <span className="font-mono truncate">{v.name}</span>
+                        </span>
+                        <span className="text-[10px] text-slate-400 ml-2 shrink-0">
+                          {v.typeNode.kind === 'primitive' ? v.typeNode.type : v.typeNode.kind}
+                        </span>
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
               </nav>
             </aside>
 
-            {/* Center: Dynamic Form */}
+            {/* Center: Focused / All Dynamic Form */}
             <section className="lg:col-span-5 flex flex-col gap-4">
-              {filteredVars.map((v) => (
+              {displayedVars.map((v) => (
                 <div
                   key={v.name}
                   id={`var-${v.name}`}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-xs scroll-mt-20"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-xs"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-[11px] font-mono text-slate-400">
-                      {v.sourceFile} · {v.typeRaw}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <ResourceIcon name={v.name} className="w-6 h-6 shrink-0" />
+                      <div>
+                        <div className="text-sm font-bold font-mono">{v.name}</div>
+                        <div className="text-[11px] font-mono text-slate-400">
+                          {v.tierLabel} · {v.sourceFile} · {v.typeRaw}
+                        </div>
+                      </div>
+                    </div>
                     {v.required ? (
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300">
                         Required
@@ -387,6 +490,7 @@ export default function App() {
                       </span>
                     )}
                   </div>
+
                   <FieldRenderer
                     name={v.name}
                     typeNode={v.typeNode}
@@ -406,29 +510,66 @@ export default function App() {
                       }))
                     }
                   />
+
+                  {viewMode === 'focused' && filteredVars.length > 1 && (
+                    <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                      <button
+                        type="button"
+                        disabled={activeIndex <= 0}
+                        onClick={() => setActiveVarName(filteredVars[activeIndex - 1].name)}
+                        className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" /> Previous
+                      </button>
+                      <span className="text-[11px] text-slate-400">
+                        {activeIndex + 1} / {filteredVars.length}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={activeIndex >= filteredVars.length - 1}
+                        onClick={() => setActiveVarName(filteredVars[activeIndex + 1].name)}
+                        className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Next <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </section>
 
-            {/* Right: Live HCL Preview & Save Anywhere */}
+            {/* Right: Focused / Full HCL Preview & Save Anywhere */}
             <aside className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 lg:sticky lg:top-20 flex flex-col gap-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-indigo-500" />
-                  <h2 className="text-sm font-bold">terraform.tfvars Preview</h2>
+                  <h2 className="text-sm font-bold">
+                    {previewMode === 'focused' && viewMode === 'focused'
+                      ? `${activeVarName} Preview`
+                      : 'Full terraform.tfvars'}
+                  </h2>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  {viewMode === 'focused' && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode((p) => (p === 'focused' ? 'full' : 'focused'))}
+                      className="text-[11px] px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-medium cursor-pointer"
+                    >
+                      {previewMode === 'focused' ? 'Show Full File' : 'Focus Selected'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" /> {copied ? 'Copied!' : 'Copy'}
                   </button>
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" /> Download
                   </button>
@@ -436,13 +577,13 @@ export default function App() {
               </div>
 
               <pre className="rounded-xl bg-slate-950 text-emerald-300 p-4 text-xs font-mono overflow-auto max-h-[45vh] leading-relaxed border border-slate-800">
-                {hclPreview}
+                {displayedHcl}
               </pre>
 
               {/* Save Anywhere Panel */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2.5">
                 <label htmlFor="save-path" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Save Anywhere (Local Target Path)
+                  Save Full File Anywhere (Local Target Path)
                 </label>
                 <input
                   id="save-path"
@@ -474,6 +615,20 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Footer Credit */}
+      <footer className="border-t border-slate-200 dark:border-slate-800 py-4 px-4 sm:px-6 text-center text-xs text-slate-500 dark:text-slate-400">
+        Developed by{' '}
+        <a
+          href="https://github.com/sanjiivsingh"
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+        >
+          Sanjeev Singh
+        </a>{' '}
+        · tfvars Studio · MIT License
+      </footer>
     </div>
   );
 }

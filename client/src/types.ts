@@ -28,6 +28,8 @@ export interface TerraformVariable {
   required: boolean;
   hasDefault: boolean;
   defaultValue?: unknown;
+  tier?: number;
+  tierLabel?: string;
   suggestions?: string[];
   relationSources?: string[];
   hint?: string;

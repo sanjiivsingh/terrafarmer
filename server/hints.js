@@ -162,3 +162,36 @@ export function getFieldHint(fieldName) {
   }
   return { suggestions: [], hint: '', placeholder: '' };
 }
+
+/**
+ * Cloud-agnostic dependency tier ordering for Terraform variables.
+ * Ensures foundational resources appear before dependent workloads.
+ */
+export function getDependencyTier(varName) {
+  const n = varName.toLowerCase();
+  if (/^(project|environment|env|location|region|tags|database_name|key_vault)/.test(n)) {
+    return { tier: 1, tierLabel: '1 · Foundation & Metadata' };
+  }
+  if (/resource_group|rg_/.test(n)) {
+    return { tier: 2, tierLabel: '2 · Resource Groups' };
+  }
+  if (/virtual_network|vnet|vpc/.test(n)) {
+    return { tier: 3, tierLabel: '3 · Virtual Networks' };
+  }
+  if (/subnet|nsg|security_group|route|firewall/.test(n)) {
+    return { tier: 4, tierLabel: '4 · Subnets & Security' };
+  }
+  if (/dns|private_endpoint/.test(n)) {
+    return { tier: 5, tierLabel: '5 · DNS & Endpoints' };
+  }
+  if (/postgres|psql|sql|database|db_|storage|redis|cosmos|s3/.test(n)) {
+    return { tier: 6, tierLabel: '6 · Databases & Storage' };
+  }
+  if (/virtual_machine|vm_|ec2|aks|eks|gke/.test(n)) {
+    return { tier: 7, tierLabel: '7 · Compute & VMs' };
+  }
+  if (/webapp|app_service|function|gateway|lb|load_balancer/.test(n)) {
+    return { tier: 8, tierLabel: '8 · Apps & PaaS' };
+  }
+  return { tier: 9, tierLabel: '9 · Additional Config' };
+}

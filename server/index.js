@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { parse } from '@cdktf/hcl2json';
 import { loadDirectorySchema } from './hclSchema.js';
 import { serializeTfvars } from './hclSerializer.js';
-import { getFieldHint } from './hints.js';
+import { getDependencyTier, getFieldHint } from './hints.js';
 
 const execFileAsync = promisify(execFile);
 const app = express();
@@ -178,11 +178,14 @@ app.get('/api/env/schema', async (req, res) => {
     }
 
     const schemaData = await loadDirectorySchema(targetDir);
-    const enrichedVars = schemaData.variables.map((v) => ({
-      ...v,
-      ...getFieldHint(v.name),
-      typeNode: attachHintsToTypeNode(v.typeNode),
-    }));
+    const enrichedVars = schemaData.variables
+      .map((v) => ({
+        ...v,
+        ...getFieldHint(v.name),
+        ...getDependencyTier(v.name),
+        typeNode: attachHintsToTypeNode(v.typeNode),
+      }))
+      .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
 
     res.json({
       targetDir,
