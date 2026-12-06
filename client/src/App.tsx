@@ -151,6 +151,49 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
+  // Schema override state
+  const [schemaEditorVar, setSchemaEditorVar] = useState<string | null>(null);
+  const [customTypeExpr, setCustomTypeExpr] = useState<string>('');
+
+  const handleOverrideSchema = async (varName: string, typeExpr: string) => {
+    if (!schemaData || !typeExpr.trim()) return;
+    try {
+      const res = await fetch('/api/schema/parse-type', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ typeExpr: typeExpr.trim(), currentValue: values[varName] }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Invalid type');
+
+      setSchemaData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          variables: prev.variables.map((v) =>
+            v.name === varName
+              ? {
+                  ...v,
+                  typeRaw: data.typeRaw,
+                  typeNode: data.typeNode,
+                  inferred: false,
+                  inferredFrom: 'Custom schema override',
+                }
+              : v
+          ),
+        };
+      });
+      setValues((prev) => ({
+        ...prev,
+        [varName]: data.nextValue,
+      }));
+      setSchemaEditorVar(null);
+      setCustomTypeExpr('');
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Schema override failed');
+    }
+  };
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
@@ -1419,16 +1462,90 @@ export default function App() {
                             </div>
                           </div>
                         </div>
-                        {v.required ? (
-                          <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300">
-                            Required
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
-                            Optional
-                          </span>
-                        )}
+                        <div className="flex items-center gap-2 flex-wrap justify-end">
+                          {v.inferred && (
+                            <span
+                              title={v.inferredFrom || 'Inferred from HCL usage'}
+                              className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-yellow-400/20 text-amber-700 dark:text-yellow-300 border border-yellow-400/40"
+                            >
+                              Inferred
+                            </span>
+                          )}
+                          {v.required ? (
+                            <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300">
+                              Required
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
+                              Optional
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (schemaEditorVar === v.name) {
+                                setSchemaEditorVar(null);
+                              } else {
+                                setSchemaEditorVar(v.name);
+                                setCustomTypeExpr(v.typeRaw || 'string');
+                              }
+                            }}
+                            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:border-red-500 text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                          >
+                            Change Schema
+                          </button>
+                        </div>
                       </div>
+
+                      {v.inferred && v.inferredFrom && (
+                        <p className="mb-3 text-[11px] text-amber-800 dark:text-yellow-300 bg-yellow-400/10 border border-yellow-400/25 rounded-lg px-3 py-1.5">
+                          {v.inferredFrom}
+                        </p>
+                      )}
+
+                      {schemaEditorVar === v.name && (
+                        <div className="mb-4 rounded-xl border border-red-500/30 bg-zinc-50 dark:bg-zinc-950/80 p-3.5 flex flex-col gap-2.5">
+                          <div className="text-xs font-bold text-zinc-800 dark:text-zinc-100">
+                            Override Variable Schema (<code className="font-mono text-red-500">{v.name}</code>)
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              'string',
+                              'number',
+                              'bool',
+                              'list(string)',
+                              'map(string)',
+                              'object({ name = string, enabled = bool })',
+                              'map(object({ name = string, enabled = bool }))',
+                            ].map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => handleOverrideSchema(v.name, preset)}
+                                className="text-[11px] font-mono px-2 py-1 rounded-md border border-zinc-300 dark:border-zinc-700 hover:border-red-500 hover:bg-red-500/10 cursor-pointer"
+                              >
+                                {preset}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={customTypeExpr}
+                              onChange={(e) => setCustomTypeExpr(e.target.value)}
+                              placeholder="Custom HCL type, e.g. map(object({ cidr = string, port = number }))"
+                              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-mono"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleOverrideSchema(v.name, customTypeExpr)}
+                              className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
+                            >
+                              Apply
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       <FieldRenderer
                         name={v.name}

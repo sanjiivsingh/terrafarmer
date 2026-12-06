@@ -91,6 +91,7 @@ docker compose up -d --build
 | `/api/system/pick-folder` | `GET` | Opens native macOS Finder folder picker and returns the selected absolute path. |
 | `/api/source/scan` | `POST` | Scans a local directory or shallow-clones a GitHub URL and returns discovered Terraform roots. |
 | `/api/env/schema` | `GET` | Parses `variables.tf`, `*.tfvars`, `backend`, and `required_providers` in the selected directory. |
+| `/api/schema/parse-type` | `POST` | Parses a custom HCL type expression to override any variable's schema on the fly. |
 | `/api/hcl/preview` | `POST` | Serializes `terraform.tfvars` HCL for live preview. |
 | `/api/hcl/preview-backend` | `POST` | Serializes `terraform { backend "..." { ... } }` HCL. |
 | `/api/hcl/preview-providers` | `POST` | Serializes `terraform { required_version, required_providers { ... } }` HCL. |

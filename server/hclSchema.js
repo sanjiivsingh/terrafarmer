@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from '@cdktf/hcl2json';
+import { inferDirectoryVariableTypes } from './hclInference.js';
 
 /**
  * Strip surrounding "${...}" wrapper that @cdktf/hcl2json emits for type expressions.
@@ -255,6 +256,7 @@ export async function loadDirectorySchema(dirPath) {
 
   const variables = [];
   const seenNames = new Set();
+  const inferenceEngine = await inferDirectoryVariableTypes(dirPath);
 
   for (const fileName of tfFiles) {
     const fullPath = path.join(dirPath, fileName);
@@ -273,8 +275,23 @@ export async function loadDirectorySchema(dirPath) {
       if (seenNames.has(varName)) continue;
       seenNames.add(varName);
       const block = Array.isArray(blockArr) ? blockArr[0] : blockArr;
-      const rawType = block?.type ? unwrapTypeString(block.type) : inferTypeFromDefault(block?.default);
-      const typeNode = parseTypeExpr(rawType);
+      const hasExplicitType = Boolean(block?.type);
+      let rawType = hasExplicitType ? unwrapTypeString(block.type) : inferTypeFromDefault(block?.default);
+      let typeNode = parseTypeExpr(rawType);
+      let inferred = false;
+      let inferredFrom = '';
+
+      // If no explicit type (or `any`), infer from *.tf usage & child modules
+      if (!hasExplicitType || rawType === 'any') {
+        const inferredResult = inferenceEngine.inferVariable(varName);
+        if (inferredResult) {
+          typeNode = inferredResult.typeNode;
+          rawType = inferredResult.typeRaw;
+          inferred = true;
+          inferredFrom = inferredResult.reason;
+        }
+      }
+
       const hasDefault = Object.prototype.hasOwnProperty.call(block || {}, 'default');
 
       variables.push({
@@ -284,6 +301,8 @@ export async function loadDirectorySchema(dirPath) {
         sensitive: Boolean(block?.sensitive),
         typeRaw: rawType,
         typeNode,
+        inferred,
+        inferredFrom,
         required: !hasDefault,
         hasDefault,
         defaultValue: hasDefault ? block.default : undefined,

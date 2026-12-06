@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { parse } from '@cdktf/hcl2json';
-import { loadDirectorySchema } from './hclSchema.js';
+import { loadDirectorySchema, parseTypeExpr, createEmptyValue } from './hclSchema.js';
 import { serializeTfvars } from './hclSerializer.js';
 import { getDependencyTier, getFieldHint } from './hints.js';
 import {
@@ -317,6 +317,36 @@ app.get('/api/env/schema', async (req, res) => {
 });
 
 /**
+ * POST /api/schema/parse-type
+ * Allows the user to override any variable's schema in the UI using any HCL type expression.
+ */
+app.post('/api/schema/parse-type', (req, res) => {
+  try {
+    const { typeExpr, currentValue } = req.body || {};
+    if (!typeExpr || typeof typeExpr !== 'string') {
+      return res.status(400).json({ error: 'typeExpr is required' });
+    }
+    const parsedNode = parseTypeExpr(typeExpr);
+    const typeNode = attachHintsToTypeNode(parsedNode);
+    const emptyVal = createEmptyValue(typeNode);
+    // Preserve compatible existing values where possible
+    let nextValue = emptyVal;
+    if (typeNode.kind === 'primitive' && typeof currentValue !== 'object') {
+      if (typeNode.type === 'bool') nextValue = currentValue === true || currentValue === 'true';
+      else if (typeNode.type === 'number') nextValue = Number(currentValue) || 0;
+      else nextValue = currentValue == null ? '' : String(currentValue);
+    } else if (typeNode.kind === 'list' && Array.isArray(currentValue)) {
+      nextValue = currentValue;
+    } else if ((typeNode.kind === 'map' || typeNode.kind === 'object') && currentValue && typeof currentValue === 'object' && !Array.isArray(currentValue)) {
+      nextValue = currentValue;
+    }
+    res.json({ typeRaw: typeExpr.trim(), typeNode, nextValue });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to parse type expression' });
+  }
+});
+
+/**
  * POST /api/hcl/preview-backend
  */
 app.post('/api/hcl/preview-backend', (req, res) => {
@@ -330,6 +360,36 @@ app.post('/api/hcl/preview-backend', (req, res) => {
 });
 
 /**
+ * POST /api/schema/parse-type
+ * Allows the user to override any variable's schema in the UI using any HCL type expression.
+ */
+app.post('/api/schema/parse-type', (req, res) => {
+  try {
+    const { typeExpr, currentValue } = req.body || {};
+    if (!typeExpr || typeof typeExpr !== 'string') {
+      return res.status(400).json({ error: 'typeExpr is required' });
+    }
+    const parsedNode = parseTypeExpr(typeExpr);
+    const typeNode = attachHintsToTypeNode(parsedNode);
+    const emptyVal = createEmptyValue(typeNode);
+    // Preserve compatible existing values where possible
+    let nextValue = emptyVal;
+    if (typeNode.kind === 'primitive' && typeof currentValue !== 'object') {
+      if (typeNode.type === 'bool') nextValue = currentValue === true || currentValue === 'true';
+      else if (typeNode.type === 'number') nextValue = Number(currentValue) || 0;
+      else nextValue = currentValue == null ? '' : String(currentValue);
+    } else if (typeNode.kind === 'list' && Array.isArray(currentValue)) {
+      nextValue = currentValue;
+    } else if ((typeNode.kind === 'map' || typeNode.kind === 'object') && currentValue && typeof currentValue === 'object' && !Array.isArray(currentValue)) {
+      nextValue = currentValue;
+    }
+    res.json({ typeRaw: typeExpr.trim(), typeNode, nextValue });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to parse type expression' });
+  }
+});
+
+/**
  * POST /api/hcl/preview-providers
  */
 app.post('/api/hcl/preview-providers', (req, res) => {
@@ -339,6 +399,36 @@ app.post('/api/hcl/preview-providers', (req, res) => {
     res.json({ hcl });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to serialize providers HCL' });
+  }
+});
+
+/**
+ * POST /api/schema/parse-type
+ * Allows the user to override any variable's schema in the UI using any HCL type expression.
+ */
+app.post('/api/schema/parse-type', (req, res) => {
+  try {
+    const { typeExpr, currentValue } = req.body || {};
+    if (!typeExpr || typeof typeExpr !== 'string') {
+      return res.status(400).json({ error: 'typeExpr is required' });
+    }
+    const parsedNode = parseTypeExpr(typeExpr);
+    const typeNode = attachHintsToTypeNode(parsedNode);
+    const emptyVal = createEmptyValue(typeNode);
+    // Preserve compatible existing values where possible
+    let nextValue = emptyVal;
+    if (typeNode.kind === 'primitive' && typeof currentValue !== 'object') {
+      if (typeNode.type === 'bool') nextValue = currentValue === true || currentValue === 'true';
+      else if (typeNode.type === 'number') nextValue = Number(currentValue) || 0;
+      else nextValue = currentValue == null ? '' : String(currentValue);
+    } else if (typeNode.kind === 'list' && Array.isArray(currentValue)) {
+      nextValue = currentValue;
+    } else if ((typeNode.kind === 'map' || typeNode.kind === 'object') && currentValue && typeof currentValue === 'object' && !Array.isArray(currentValue)) {
+      nextValue = currentValue;
+    }
+    res.json({ typeRaw: typeExpr.trim(), typeNode, nextValue });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to parse type expression' });
   }
 });
 
