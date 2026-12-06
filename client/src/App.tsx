@@ -41,7 +41,7 @@ type StudioTab = 'tfvars' | 'backend' | 'providers';
 export default function App() {
   const [dark, setDark] = useState(true);
   const [sourceMode, setSourceMode] = useState<'local' | 'github'>('local');
-  const [localPath, setLocalPath] = useState('/Users/sanjeevsingh/DevOps/Terraform/nextops/infra-nextops');
+  const [localPath, setLocalPath] = useState('');
   const [githubUrl, setGithubUrl] = useState('https://github.com/sanjiivsingh/nextops-azure-paas-infra');
   const [branch, setBranch] = useState('');
   const [browsing, setBrowsing] = useState(false);
@@ -1012,17 +1012,16 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2 text-xs text-zinc-500">
-                <span>Quick fill:</span>
+                <span>Quick actions:</span>
                 <button
                   type="button"
                   onClick={() => {
-                    const p = '/Users/sanjeevsingh/DevOps/Terraform/nextops/infra-nextops';
                     setSourceMode('local');
-                    setLocalPath(p);
+                    handleBrowseFolder();
                   }}
                   className="underline hover:text-red-500 cursor-pointer"
                 >
-                  infra-nextops (local)
+                  Browse Local Folder
                 </button>
                 <span>·</span>
                 <button
@@ -1034,7 +1033,7 @@ export default function App() {
                   }}
                   className="underline hover:text-red-500 cursor-pointer"
                 >
-                  nextops (GitHub)
+                  Sample GitHub Repo
                 </button>
               </div>
             </div>
@@ -1054,7 +1053,7 @@ export default function App() {
                   placeholder={
                     sourceMode === 'github'
                       ? 'https://github.com/owner/terraform-repo'
-                      : '/path/to/terraform/project'
+                      : 'Click Browse to select a Terraform folder (Windows / macOS / Linux)'
                   }
                   className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-4 py-2.5 text-sm font-mono"
                 />
