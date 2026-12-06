@@ -46,6 +46,22 @@ body {
   }
 }
 
+@keyframes pricePop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.price-pop-anim {
+  animation: pricePop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .terraps-logo-anim {
   animation: terrapsFloat 3.6s ease-in-out infinite;
 }

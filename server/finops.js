@@ -4,6 +4,31 @@
  */
 
 const priceCache = new Map();
+let cachedInrRate = { rate: 84.5, fetchedAt: 0 };
+
+async function getUsdToInrRate() {
+  const now = Date.now();
+  if (now - cachedInrRate.fetchedAt < 6 * 60 * 60 * 1000) {
+    return cachedInrRate.rate;
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch('https://api.frankfurter.app/latest?from=USD&to=INR', {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.rates?.INR === 'number' && data.rates.INR > 0) {
+        cachedInrRate = { rate: data.rates.INR, fetchedAt: now };
+      }
+    }
+  } catch {
+    // Keep fallback 84.5
+  }
+  return cachedInrRate.rate;
+}
 
 async function fetchAzureRetailPrice(filter) {
   if (priceCache.has(filter)) {
@@ -205,9 +230,12 @@ export async function estimateTfvarsCost(values = {}) {
     );
   }
 
+  const usdToInr = await getUsdToInrRate();
+
   return {
     region,
     currency: 'USD',
+    usdToInr,
     totalMonthly,
     breakdown,
     tips,

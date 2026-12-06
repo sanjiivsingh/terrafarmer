@@ -27,6 +27,8 @@ import {
   Search,
   Sparkles,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type { DiscoveredEnv, ProviderEntry, ScanResponse, SchemaResponse, TerraformVariable } from './types';
 import { FieldRenderer } from './components/FieldRenderer';
@@ -82,11 +84,42 @@ export default function App() {
   const [costEstimate, setCostEstimate] = useState<{
     region: string;
     currency: string;
+    usdToInr?: number;
     totalMonthly: number;
     breakdown: Array<{ resource: string; type: string; sku: string; monthly: number; source: string }>;
     tips: string[];
   } | null>(null);
   const [costExpanded, setCostExpanded] = useState(false);
+  const [displayCurrency, setDisplayCurrency] = useState<'USD' | 'INR'>('USD');
+  const [animatedTotal, setAnimatedTotal] = useState(0);
+  const [priceFlash, setPriceFlash] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const prevTotalRef = useRef<number | null>(null);
+
+  const playCoinSound = () => {
+    if (!soundEnabled || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(987.77, now); // B5
+      osc1.frequency.setValueAtTime(1318.51, now + 0.07); // E6 coin chime
+      gain1.gain.setValueAtTime(0.09, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.26);
+    } catch {
+      // Ignore autoplay restrictions before first user gesture
+    }
+  };
 
   // save state
   const [savePath, setSavePath] = useState('');
@@ -160,6 +193,41 @@ export default function App() {
     }, 350);
     return () => clearTimeout(timer);
   }, [schemaData, studioTab, values]);
+
+  // Animate price counter + play coin sound when totalMonthly changes
+  useEffect(() => {
+    if (!costEstimate) return;
+    const target = costEstimate.totalMonthly;
+    const prev = prevTotalRef.current;
+
+    if (prev !== null && Math.abs(prev - target) > 0.01) {
+      playCoinSound();
+      setPriceFlash(true);
+      const t = setTimeout(() => setPriceFlash(false), 500);
+      const start = prev;
+      const startTime = performance.now();
+      const duration = 420;
+      let rafId = 0;
+
+      const tick = (now: number) => {
+        const progress = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        setAnimatedTotal(start + (target - start) * eased);
+        if (progress < 1) {
+          rafId = requestAnimationFrame(tick);
+        }
+      };
+      rafId = requestAnimationFrame(tick);
+      prevTotalRef.current = target;
+      return () => {
+        clearTimeout(t);
+        cancelAnimationFrame(rafId);
+      };
+    }
+
+    setAnimatedTotal(target);
+    prevTotalRef.current = target;
+  }, [costEstimate?.totalMonthly]);
 
   // Live backend.tf HCL preview
   useEffect(() => {
@@ -704,9 +772,9 @@ export default function App() {
                     <FileCode2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">1. Smart terraform.tfvars Generator</h3>
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">1. Smart terraform.tfvars &amp; Live FinOps</h3>
                     <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-                      Dependency-ordered variables, cloud icons, relational <code className="text-red-600 dark:text-yellow-300 font-mono">*_key</code> dropdowns, and sequential key auto-naming.
+                      Dependency-ordered variables, cloud icons, relational <code className="text-red-600 dark:text-yellow-300 font-mono">*_key</code> dropdowns, and live Azure cost in <code className="text-red-600 dark:text-yellow-300 font-mono">$ USD / ₹ INR</code>.
                     </p>
                   </div>
                 </div>
@@ -1436,56 +1504,101 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Live FinOps Cost Strip on tfvars tab */}
-              {studioTab === 'tfvars' && costEstimate && (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCostExpanded((e) => !e)}
-                    className="w-full flex items-center justify-between text-left cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
-                      <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                          Live Azure Est. ({costEstimate.region})
-                        </div>
-                        <div className="text-base font-extrabold text-zinc-900 dark:text-white">
-                          ${costEstimate.totalMonthly.toFixed(2)}{' '}
-                          <span className="text-xs font-medium text-zinc-500">/ month</span>
-                        </div>
-                      </div>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                      {costEstimate.breakdown.length} items
-                      {costExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                    </span>
-                  </button>
+              {/* Live FinOps Cost Strip on tfvars tab (Click price to toggle USD $ / INR ₹) */}
+              {studioTab === 'tfvars' && costEstimate && (() => {
+                const rate = costEstimate.usdToInr || 84.5;
+                const isInr = displayCurrency === 'INR';
+                const formatCost = (usdAmount: number) => {
+                  if (isInr) {
+                    return `₹${Math.round(usdAmount * rate).toLocaleString('en-IN')}`;
+                  }
+                  return `$${usdAmount.toFixed(2)}`;
+                };
 
-                  {costExpanded && costEstimate.breakdown.length > 0 && (
-                    <div className="pt-2 border-t border-emerald-500/20 flex flex-col gap-1.5 text-xs">
-                      {costEstimate.breakdown.map((item) => (
-                        <div key={item.resource} className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200 truncate block">
-                              {item.resource}
-                            </span>
-                            <span className="text-[10px] text-zinc-500">{item.type} · {item.sku}</span>
-                          </div>
-                          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                            ${item.monthly.toFixed(2)}
+                return (
+                  <div
+                    className={`rounded-2xl border p-4 flex flex-col gap-2.5 transition-all ${
+                      priceFlash
+                        ? 'border-yellow-400 bg-yellow-400/15 shadow-md shadow-yellow-400/15'
+                        : 'border-emerald-500/35 bg-emerald-500/10'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDisplayCurrency((c) => (c === 'USD' ? 'INR' : 'USD'));
+                          playCoinSound();
+                        }}
+                        title="Click to switch between USD ($) and Indian Rupees (₹)"
+                        className="text-left group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                          <DollarSign className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <span>Live Azure Est. ({costEstimate.region})</span>
+                        </div>
+                        <div
+                          className={`mt-1 text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-zinc-950 dark:text-white ${
+                            priceFlash ? 'price-pop-anim' : ''
+                          }`}
+                        >
+                          {formatCost(animatedTotal)}
+                          <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 ml-1">
+                            / mo
                           </span>
                         </div>
-                      ))}
-                      {costEstimate.tips.map((tip, i) => (
-                        <p key={i} className="mt-1 text-[11px] text-amber-700 dark:text-yellow-300 bg-yellow-400/15 rounded-lg p-2">
-                          {tip}
-                        </p>
-                      ))}
+                        <div className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900/10 dark:bg-white/10 text-zinc-700 dark:text-yellow-300 group-hover:bg-yellow-400 group-hover:text-zinc-950 transition">
+                          <span>{isInr ? '₹ INR' : '$ USD'}</span>
+                          <span>· Click price for {isInr ? '$ USD' : '₹ INR'}</span>
+                        </div>
+                      </button>
+
+                      <div className="flex flex-col items-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSoundEnabled((s) => !s)}
+                          aria-label={soundEnabled ? 'Mute coin sound' : 'Enable coin sound'}
+                          title={soundEnabled ? 'Coin sound ON' : 'Coin sound muted'}
+                          className="p-1.5 rounded-lg border border-zinc-300/60 dark:border-zinc-700 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                        >
+                          {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-500" /> : <VolumeX className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCostExpanded((e) => !e)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                        >
+                          {costEstimate.breakdown.length} items
+                          {costExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {costExpanded && costEstimate.breakdown.length > 0 && (
+                      <div className="pt-2.5 border-t border-emerald-500/20 flex flex-col gap-1.5 text-xs">
+                        {costEstimate.breakdown.map((item) => (
+                          <div key={item.resource} className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200 truncate block">
+                                {item.resource}
+                              </span>
+                              <span className="text-[10px] text-zinc-500">{item.type} · {item.sku}</span>
+                            </div>
+                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
+                              {formatCost(item.monthly)}
+                            </span>
+                          </div>
+                        ))}
+                        {costEstimate.tips.map((tip, i) => (
+                          <p key={i} className="mt-1 text-[11px] text-amber-800 dark:text-yellow-300 bg-yellow-400/15 rounded-lg p-2">
+                            {tip}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               <pre className="rounded-xl bg-zinc-950 text-yellow-300 p-4 text-xs font-mono overflow-auto max-h-[45vh] leading-relaxed border border-zinc-800">
                 {displayedHcl}

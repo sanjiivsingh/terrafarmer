@@ -94,7 +94,7 @@ docker compose up -d --build
 | `/api/hcl/preview` | `POST` | Serializes `terraform.tfvars` HCL for live preview. |
 | `/api/hcl/preview-backend` | `POST` | Serializes `terraform { backend "..." { ... } }` HCL. |
 | `/api/hcl/preview-providers` | `POST` | Serializes `terraform { required_version, required_providers { ... } }` HCL. |
-| `/api/finops/estimate` | `POST` | Estimates live monthly Azure cost via the public Azure Retail Prices API as you type `tfvars`. |
+| `/api/finops/estimate` | `POST` | Estimates live monthly Azure cost via the public Azure Retail Prices API with live `USD` / `INR` conversion as you type `tfvars`. |
 | `/api/tfvars/save` | `POST` | Writes generated HCL (`terraform.tfvars`, `backend.tf`, `provider.tf`) to any target path. |
 
 ---
