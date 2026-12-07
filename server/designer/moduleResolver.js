@@ -54,12 +54,14 @@ export function resolveModules(ir, graph) {
 
     const refs = {};
     const explicitDependsOn = [];
+    const keyOf = (c) => (c ? sanitizeTfIdentifier(c.name, c.id) : null);
 
     if (comp.catalogId !== 'azure.resource-group' && rgComp) {
       const rgMod = moduleKeyByComponentId.get(rgComp.id);
       if (rgMod) {
         refs.resource_group_name = `module.${rgMod}.name`;
         refs.location = `module.${rgMod}.location`;
+        refs.resource_group_key = keyOf(rgComp);
       }
     }
 
@@ -67,10 +69,14 @@ export function resolveModules(ir, graph) {
       const vnetMod = moduleKeyByComponentId.get(vnetComp.id);
       if (vnetMod) {
         refs.virtual_network_name = `module.${vnetMod}.name`;
+        refs.vnet_key = keyOf(vnetComp);
       }
       if (nsgComp) {
         const nsgMod = moduleKeyByComponentId.get(nsgComp.id);
-        if (nsgMod) refs.network_security_group_id = `module.${nsgMod}.id`;
+        if (nsgMod) {
+          refs.network_security_group_id = `module.${nsgMod}.id`;
+          refs.nsg_key = keyOf(nsgComp);
+        }
       }
     }
 
@@ -78,31 +84,43 @@ export function resolveModules(ir, graph) {
       const subnetMod = moduleKeyByComponentId.get(subnetComp.id);
       if (subnetMod) {
         refs.subnet_id = `module.${subnetMod}.id`;
+        refs.subnet_key = keyOf(subnetComp);
       }
     }
 
     if (comp.catalogId === 'azure.private-endpoint') {
       if (subnetComp) {
         const subnetMod = moduleKeyByComponentId.get(subnetComp.id);
-        if (subnetMod) refs.subnet_id = `module.${subnetMod}.id`;
+        if (subnetMod) {
+          refs.subnet_id = `module.${subnetMod}.id`;
+          refs.subnet_key = keyOf(subnetComp);
+        }
       }
       const targetPaaS = findConnected([
         'azure.key-vault',
         'azure.storage-account',
         'azure.postgresql-flexible',
         'azure.sql-database',
+        'azure.app-service',
       ]);
       if (targetPaaS) {
         const targetMod = moduleKeyByComponentId.get(targetPaaS.id);
-        if (targetMod) refs.private_connection_resource_id = `module.${targetMod}.id`;
+        if (targetMod) {
+          refs.private_connection_resource_id = `module.${targetMod}.id`;
+          refs.target_key = keyOf(targetPaaS);
+          refs.target_module_id = getCatalogItem(targetPaaS.catalogId)?.moduleId;
+        }
       }
     }
 
     // Explicit depends_on ONLY when relationship type is explicitly `depends_on`
     for (const rel of incoming) {
       if (rel.type === 'depends_on') {
-        const srcMod = moduleKeyByComponentId.get(rel.source);
-        if (srcMod) explicitDependsOn.push(`module.${srcMod}`);
+        const srcComp = graph.componentsById.get(rel.source);
+        const srcCat = srcComp ? getCatalogItem(srcComp.catalogId) : null;
+        if (srcCat && srcCat.moduleId !== catalog.moduleId) {
+          explicitDependsOn.push(`module.${sanitizeTfIdentifier(srcCat.moduleId, 'mod')}`);
+        }
       }
     }
 

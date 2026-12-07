@@ -229,6 +229,31 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
     [design, onChangeDesign]
   );
 
+  const onEdgeClick = useCallback(
+    (_event: React.MouseEvent, clickedEdge: Edge) => {
+      const cycle: IrRelationship['type'][] = [
+        'containment',
+        'reference',
+        'network',
+        'security',
+        'peering',
+        'depends_on',
+      ];
+      onChangeDesign(
+        {
+          ...design,
+          relationships: design.relationships.map((r) => {
+            if (r.id !== clickedEdge.id) return r;
+            const nextIdx = (cycle.indexOf(r.type) + 1) % cycle.length;
+            return { ...r, type: cycle[nextIdx] };
+          }),
+        },
+        true
+      );
+    },
+    [design, onChangeDesign]
+  );
+
   const onDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -262,6 +287,7 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
         onConnect={onConnect}
+        onEdgeClick={onEdgeClick}
         onNodeClick={(_e, node) => onSelectComponent(node.id)}
         onPaneClick={() => onSelectComponent(null)}
         onDragOver={onDragOver}

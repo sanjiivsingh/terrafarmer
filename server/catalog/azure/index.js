@@ -613,6 +613,85 @@ export const AZURE_CATALOG = [
   },
 
   {
+    id: 'azure.app-service',
+    displayName: 'App Service (Web App)',
+    provider: 'azurerm',
+    category: 'Application Services',
+    componentType: 'azurerm_linux_web_app',
+    moduleId: 'app-service',
+    generationReady: true,
+    version: '1.0.0',
+    icon: 'webapp',
+    description: 'Managed Linux App Service Plan + Web App for web & APIs.',
+    inputSchema: {
+      kind: 'object',
+      fields: [
+        strField('name', { required: true, placeholder: 'app-nextops-dev', hint: 'Globally unique Web App name' }),
+        strField('location', { required: true, default: 'centralindia', suggestions: AZURE_LOCATIONS }),
+        strField('sku_name', { required: true, default: 'B1', suggestions: ['F1', 'B1', 'B2', 'S1', 'P1v3'], hint: 'App Service Plan SKU' }),
+        boolField('https_only', { default: true, hint: 'Enforce HTTPS-only traffic' }),
+        mapStrField('tags', { default: { managed_by: 'terraps' } }),
+      ],
+    },
+    outputSchema: {
+      id: { type: 'string', description: 'Web App ID' },
+      default_hostname: { type: 'string', description: 'Default *.azurewebsites.net hostname' },
+    },
+    defaultProperties: {
+      name: 'app-nextops',
+      location: 'centralindia',
+      sku_name: 'B1',
+      https_only: true,
+      tags: { managed_by: 'terraps' },
+    },
+    dependencyRules: {
+      requiresParent: ['azure.resource-group'],
+      allowedTargets: ['azure.private-endpoint', 'azure.postgresql-flexible'],
+    },
+    validationRules: { requiredFields: ['name', 'location', 'sku_name'] },
+    providerRequirements: { azurerm: '~> 4.0' },
+    costProfile: { type: 'app_service', monthlyUsd: 12.41 },
+  },
+
+  {
+    id: 'azure.load-balancer',
+    displayName: 'Load Balancer',
+    provider: 'azurerm',
+    category: 'Networking',
+    componentType: 'azurerm_lb',
+    moduleId: 'networking',
+    generationReady: true,
+    version: '1.0.0',
+    icon: 'lb',
+    description: 'Standard Azure Load Balancer for L4 traffic distribution.',
+    inputSchema: {
+      kind: 'object',
+      fields: [
+        strField('name', { required: true, placeholder: 'lb-core-dev', hint: 'Load Balancer name' }),
+        strField('location', { required: true, default: 'centralindia', suggestions: AZURE_LOCATIONS }),
+        strField('sku', { default: 'Standard', suggestions: ['Standard', 'Basic'] }),
+        mapStrField('tags', { default: { managed_by: 'terraps' } }),
+      ],
+    },
+    outputSchema: {
+      id: { type: 'string', description: 'Load Balancer ID' },
+    },
+    defaultProperties: {
+      name: 'lb-core',
+      location: 'centralindia',
+      sku: 'Standard',
+      tags: { managed_by: 'terraps' },
+    },
+    dependencyRules: {
+      requiresParent: ['azure.resource-group'],
+      allowedTargets: ['azure.linux-vm', 'azure.vm-scale-set'],
+    },
+    validationRules: { requiredFields: ['name', 'location'] },
+    providerRequirements: { azurerm: '~> 4.0' },
+    costProfile: { type: 'lb', monthlyUsd: 18.25 },
+  },
+
+  {
     id: 'azure.log-analytics',
     displayName: 'Log Analytics Workspace',
     provider: 'azurerm',

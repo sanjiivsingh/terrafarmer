@@ -32,7 +32,7 @@ export const ResourceIcon: React.FC<{ name: string; className?: string }> = ({
   name,
   className = 'w-4 h-4',
 }) => {
-  const n = name.toLowerCase();
+  const n = name.toLowerCase().replace(/-/g, '_');
 
   // Resource Group (Azure Cyan Cube)
   if (/resource_group|rg/.test(n)) {
@@ -107,8 +107,39 @@ export const ResourceIcon: React.FC<{ name: string; className?: string }> = ({
     );
   }
 
-  // Web App / App Service / Load Balancer
-  if (/webapp|app_service|function|lb|gateway/.test(n)) {
+  // Storage Account / Blob
+  if (/storage|blob|file_share/.test(n)) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2.5" fill="#10B981" fillOpacity="0.16" stroke="#059669" strokeWidth="1.8" />
+        <path d="M3 10H21M7 15H17" stroke="#059669" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  // Private Endpoint / Public IP
+  if (/private_endpoint|public_ip/.test(n)) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+        <circle cx="7" cy="12" r="3.5" fill="#0EA5E9" fillOpacity="0.2" stroke="#0284C7" strokeWidth="1.8" />
+        <circle cx="17" cy="12" r="3.5" fill="#10B981" fillOpacity="0.2" stroke="#059669" strokeWidth="1.8" />
+        <path d="M10.5 12H13.5" stroke="#0284C7" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  // Log Analytics / Monitor
+  if (/log_analytics|monitor|insights/.test(n)) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="3" fill="#6366F1" fillOpacity="0.15" stroke="#4F46E5" strokeWidth="1.8" />
+        <path d="M7 16V12M12 16V8M17 16V10" stroke="#4F46E5" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  // Web App / App Service / Load Balancer / App Gateway
+  if (/webapp|app_service|function|lb|load_balancer|gateway/.test(n)) {
     return (
       <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
         <circle cx="12" cy="12" r="9" fill="#0EA5E9" fillOpacity="0.16" stroke="#0284C7" strokeWidth="1.8" />

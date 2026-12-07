@@ -102,6 +102,16 @@ resource "azurerm_public_ip" "this" {
   sku                 = try(each.value.sku, "Standard")
   tags                = try(each.value.tags, var.common_tags)
 }
+
+resource "azurerm_lb" "this" {
+  for_each = { for k, v in var.configs : k => v if try(v.resource_kind, "") == "load_balancer" }
+
+  name                = each.value.name
+  resource_group_name = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
+  location            = try(each.value.location, var.default_location)
+  sku                 = try(each.value.sku, "Standard")
+  tags                = try(each.value.tags, var.common_tags)
+}
 `,
     variables: `variable "configs" {
   type        = map(any)
@@ -719,6 +729,70 @@ variable "common_tags" {
 output "dns_zone_ids" {
   value       = { for k, v in azurerm_private_dns_zone.this : k => v.id }
   description = "Map of Private DNS Zone IDs."
+}
+`,
+  },
+
+  'app-service': {
+    title: 'Azure App Service Module (for_each)',
+    description: 'Creates App Service Plans and Linux Web Apps using `for_each = var.configs`.',
+    main: `resource "azurerm_service_plan" "this" {
+  for_each = var.configs
+
+  name                = "\${each.value.name}-asp"
+  resource_group_name = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
+  location            = try(each.value.location, var.default_location)
+  os_type             = "Linux"
+  sku_name            = try(each.value.sku_name, "B1")
+  tags                = try(each.value.tags, var.common_tags)
+}
+
+resource "azurerm_linux_web_app" "this" {
+  for_each = var.configs
+
+  name                = each.value.name
+  resource_group_name = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
+  location            = try(each.value.location, var.default_location)
+  service_plan_id     = azurerm_service_plan.this[each.key].id
+  https_only          = try(each.value.https_only, true)
+
+  site_config {}
+
+  tags = try(each.value.tags, var.common_tags)
+}
+`,
+    variables: `variable "configs" {
+  type        = map(any)
+  default     = {}
+  description = "Map of App Service configurations."
+}
+
+variable "resource_groups" {
+  type        = map(string)
+  default     = {}
+  description = "Map of Resource Group key => name."
+}
+
+variable "default_location" {
+  type        = string
+  default     = "centralindia"
+  description = "Default Azure region."
+}
+
+variable "common_tags" {
+  type        = map(string)
+  default     = {}
+  description = "Common tags."
+}
+`,
+    outputs: `output "ids" {
+  value       = { for k, v in azurerm_linux_web_app.this : k => v.id }
+  description = "Map of Web App IDs."
+}
+
+output "default_hostnames" {
+  value       = { for k, v in azurerm_linux_web_app.this : k => v.default_hostname }
+  description = "Map of default Web App hostnames."
 }
 `,
   },

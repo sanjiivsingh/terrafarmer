@@ -59,6 +59,7 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
       if (mod.catalogId === 'azure.virtual-network') cfg.resource_kind = 'vnet';
       if (mod.catalogId === 'azure.subnet') cfg.resource_kind = 'subnet';
       if (mod.catalogId === 'azure.public-ip') cfg.resource_kind = 'public_ip';
+      if (mod.catalogId === 'azure.load-balancer') cfg.resource_kind = 'load_balancer';
       if (mod.catalogId === 'azure.private-endpoint') cfg.resource_kind = 'private_endpoint';
       if (mod.catalogId === 'azure.private-dns-zone') cfg.resource_kind = 'private_dns_zone';
 
@@ -73,17 +74,10 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
         cfg.location = location;
       }
 
-      // Link parent Resource Group key if RG module exists in design
+      // Link exact connected parent Resource Group key if RG module exists in design
       if (mod.catalogId !== 'azure.resource-group') {
-        const rgComp = (ir.components || []).find((c) => c.catalogId === 'azure.resource-group');
-        const refRg = extractKeyFromRef(mod.refs.resource_group_name);
-        if (rgComp) {
-          cfg.resource_group_key = refRg
-            ? sanitizeTfIdentifier(
-                resolved.moduleInstances.find((m) => m.moduleKey === refRg)?.name || rgComp.name,
-                rgComp.id
-              )
-            : sanitizeTfIdentifier(rgComp.name, rgComp.id);
+        if (mod.refs.resource_group_key) {
+          cfg.resource_group_key = mod.refs.resource_group_key;
         } else {
           cfg.resource_group_name = `rg-${envName}`;
         }
@@ -97,14 +91,9 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
           }
           break;
         case 'azure.subnet': {
-          const vnetMod = resolved.moduleInstances.find((m) => m.catalogId === 'azure.virtual-network');
-          if (vnetMod) cfg.vnet_key = sanitizeTfIdentifier(vnetMod.name, vnetMod.componentId);
+          if (mod.refs.vnet_key) cfg.vnet_key = mod.refs.vnet_key;
           cfg.address_prefixes = merged.address_prefixes || ['10.0.1.0/24'];
-          if (mod.refs.network_security_group_id) {
-            const nsgKey = extractKeyFromRef(mod.refs.network_security_group_id);
-            const nsgMod = resolved.moduleInstances.find((m) => m.moduleKey === nsgKey);
-            if (nsgMod) cfg.nsg_key = sanitizeTfIdentifier(nsgMod.name, nsgMod.componentId);
-          }
+          if (mod.refs.nsg_key) cfg.nsg_key = mod.refs.nsg_key;
           break;
         }
         case 'azure.network-security-group':
@@ -116,23 +105,28 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
           cfg.allocation_method = merged.allocation_method || 'Static';
           cfg.sku = merged.sku || 'Standard';
           break;
+        case 'azure.load-balancer':
+          cfg.sku = merged.sku || 'Standard';
+          break;
+        case 'azure.app-service':
+          cfg.sku_name = merged.sku_name || 'B1';
+          cfg.https_only = merged.https_only !== false;
+          break;
         case 'azure.private-endpoint': {
-          const snetMod = resolved.moduleInstances.find((m) => m.catalogId === 'azure.subnet');
-          if (snetMod) cfg.subnet_key = sanitizeTfIdentifier(snetMod.name, snetMod.componentId);
+          if (mod.refs.subnet_key) cfg.subnet_key = mod.refs.subnet_key;
+          if (mod.refs.target_key) cfg.target_key = mod.refs.target_key;
           cfg.subresource_name = merged.subresource_name || 'vault';
           break;
         }
         case 'azure.linux-vm': {
-          const snetMod = resolved.moduleInstances.find((m) => m.catalogId === 'azure.subnet');
-          if (snetMod) cfg.subnet_key = sanitizeTfIdentifier(snetMod.name, snetMod.componentId);
+          if (mod.refs.subnet_key) cfg.subnet_key = mod.refs.subnet_key;
           cfg.size = merged.size || 'Standard_B2s';
           cfg.admin_username = merged.admin_username || 'azureuser';
           cfg.os_disk_type = merged.os_disk_type || 'Standard_LRS';
           break;
         }
         case 'azure.vm-scale-set': {
-          const snetMod = resolved.moduleInstances.find((m) => m.catalogId === 'azure.subnet');
-          if (snetMod) cfg.subnet_key = sanitizeTfIdentifier(snetMod.name, snetMod.componentId);
+          if (mod.refs.subnet_key) cfg.subnet_key = mod.refs.subnet_key;
           cfg.sku = merged.sku || 'Standard_B2s';
           cfg.instances = Number(merged.instances || 2);
           cfg.admin_username = merged.admin_username || 'azureuser';
@@ -260,6 +254,13 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
         description: 'Azure SQL administrator password (supply via TF_VAR_sql_admin_password).',
       };
       tfvarsMap.sql_admin_password = 'CHANGE_ME_VIA_ENV_OR_SECRET_STORE';
+    }
+
+    const explicitDeps = Array.from(
+      new Set(items.flatMap((i) => i.mod.explicitDependsOn || []))
+    ).filter((dep) => dep !== `module.${blockName}`);
+    if (explicitDeps.length > 0) {
+      args.push(`  depends_on       = [${explicitDeps.join(', ')}]`);
     }
 
     moduleBlocks.push(`module "${blockName}" {

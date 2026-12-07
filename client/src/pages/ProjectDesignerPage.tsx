@@ -116,14 +116,34 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
   };
 
   const addCatalogItem = (item: CatalogComponent, position?: { x: number; y: number }) => {
-    const count = design.components.filter((c) => c.catalogId === item.id).length + 1;
+    const existingOfType = design.components.filter((c) => c.catalogId === item.id);
+    const count = existingOfType.length + 1;
     const short = item.id.replace('azure.', '').replace(/-/g, '_');
+    const pad2 = String(count).padStart(2, '0');
+    const nextProps: Record<string, unknown> = { ...(item.defaultProperties || {}) };
+
+    if (typeof nextProps.name === 'string' && nextProps.name) {
+      const base = nextProps.name.replace(/[-_]?\d+$/, '');
+      if (item.id === 'azure.storage-account') {
+        nextProps.name = `${base}${String(count).padStart(3, '0')}`;
+      } else {
+        nextProps.name = `${base}-${pad2}`;
+      }
+    }
+    if (typeof nextProps.server_name === 'string' && nextProps.server_name) {
+      const base = nextProps.server_name.replace(/[-_]?\d+$/, '');
+      nextProps.server_name = `${base}-${pad2}`;
+    }
+
     const newComp: IrComponent = {
       id: `${short}-${Date.now().toString(36)}`,
       catalogId: item.id,
       name: `${short}_${count}`,
-      properties: { ...(item.defaultProperties || {}) },
-      position: position || { x: 140 + (design.components.length % 4) * 230, y: 100 + Math.floor(design.components.length / 4) * 140 },
+      properties: nextProps,
+      position: position || {
+        x: 140 + (design.components.length % 4) * 230,
+        y: 100 + Math.floor(design.components.length / 4) * 140,
+      },
     };
     updateDesign({
       ...design,

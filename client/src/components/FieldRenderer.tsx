@@ -262,8 +262,13 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
       return (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={fieldId} className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+            <label
+              htmlFor={fieldId}
+              title={helpText || `Configure ${name}`}
+              className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 cursor-help"
+            >
               {name} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
+              {helpText && <Info className="w-3 h-3 text-slate-400" />}
             </label>
             {renderTypeSelector()}
           </div>
@@ -291,8 +296,13 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
       return (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={fieldId} className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+            <label
+              htmlFor={fieldId}
+              title={helpText || `Configure ${name}`}
+              className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 cursor-help"
+            >
               {name} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
+              {helpText && <Info className="w-3 h-3 text-slate-400" />}
             </label>
             {renderTypeSelector()}
           </div>
@@ -329,8 +339,13 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
     return (
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor={fieldId} className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+          <label
+            htmlFor={fieldId}
+            title={helpText || `Configure ${name}`}
+            className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 cursor-help"
+          >
             {name} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
+            {helpText && <Info className="w-3 h-3 text-slate-400" />}
           </label>
           {renderTypeSelector()}
         </div>
@@ -341,6 +356,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
             type={sensitive && !showSecret ? 'password' : 'text'}
             list={mergedSuggestions.length > 0 ? listId : undefined}
             value={strVal}
+            title={helpText || `Enter value for ${name}`}
             placeholder={placeholder || (mergedSuggestions[0] ? `e.g. ${mergedSuggestions[0]}` : '')}
             autoCorrect="off"
             autoCapitalize="none"

@@ -5,6 +5,42 @@
 
 export const ARCHITECTURE_PATTERNS = [
   {
+    id: 'nextops-azure-paas',
+    name: 'NextOps Azure PaaS Infrastructure (GitHub Template)',
+    category: 'Enterprise PaaS',
+    description: 'Modeled after sanjiivsingh/nextops-azure-paas-infra: Resource Group, VNet, App & DB Subnets, NSG, App Service, PostgreSQL, Key Vault, Private Endpoint & DNS, and Log Analytics.',
+    tags: ['NextOps', 'App Service', 'PostgreSQL', 'Private Link', 'Key Vault'],
+    components: [
+      { id: 'rg-nextops', catalogId: 'azure.resource-group', name: 'nextops', properties: { name: 'rg-nextops', location: 'centralindia' }, position: { x: 40, y: 200 } },
+      { id: 'vnet-nextops', catalogId: 'azure.virtual-network', name: 'nextops', properties: { name: 'vnet-nextops', location: 'centralindia', address_space: ['10.40.0.0/16'] }, position: { x: 300, y: 120 } },
+      { id: 'snet-app', catalogId: 'azure.subnet', name: 'app', properties: { name: 'snet-app', address_prefixes: ['10.40.1.0/24'] }, position: { x: 580, y: 40 } },
+      { id: 'snet-pe', catalogId: 'azure.subnet', name: 'pe', properties: { name: 'snet-pe', address_prefixes: ['10.40.2.0/24'] }, position: { x: 580, y: 180 } },
+      { id: 'nsg-nextops', catalogId: 'azure.network-security-group', name: 'nextops', properties: { name: 'nsg-nextops', location: 'centralindia' }, position: { x: 300, y: 10 } },
+      { id: 'app-nextops', catalogId: 'azure.app-service', name: 'webapp', properties: { name: 'app-nextops-web', location: 'centralindia', sku_name: 'B1' }, position: { x: 860, y: 40 } },
+      { id: 'psql-nextops', catalogId: 'azure.postgresql-flexible', name: 'pg', properties: { name: 'psql-nextops', location: 'centralindia' }, position: { x: 860, y: 180 } },
+      { id: 'kv-nextops', catalogId: 'azure.key-vault', name: 'kv', properties: { name: 'kv-nextops-001', location: 'centralindia' }, position: { x: 580, y: 320 } },
+      { id: 'pe-kv', catalogId: 'azure.private-endpoint', name: 'kv_pe', properties: { name: 'pe-nextops-kv', location: 'centralindia', subresource_name: 'vault' }, position: { x: 860, y: 320 } },
+      { id: 'pdns-kv', catalogId: 'azure.private-dns-zone', name: 'kv_dns', properties: { name: 'privatelink.vaultcore.azure.net' }, position: { x: 300, y: 320 } },
+      { id: 'law-nextops', catalogId: 'azure.log-analytics', name: 'monitor', properties: { name: 'law-nextops', location: 'centralindia' }, position: { x: 40, y: 360 } },
+    ],
+    relationships: [
+      { id: 'np1', source: 'rg-nextops', target: 'vnet-nextops', type: 'containment' },
+      { id: 'np2', source: 'rg-nextops', target: 'nsg-nextops', type: 'containment' },
+      { id: 'np3', source: 'rg-nextops', target: 'app-nextops', type: 'containment' },
+      { id: 'np4', source: 'rg-nextops', target: 'psql-nextops', type: 'containment' },
+      { id: 'np5', source: 'rg-nextops', target: 'kv-nextops', type: 'containment' },
+      { id: 'np6', source: 'rg-nextops', target: 'pe-kv', type: 'containment' },
+      { id: 'np7', source: 'rg-nextops', target: 'pdns-kv', type: 'containment' },
+      { id: 'np8', source: 'rg-nextops', target: 'law-nextops', type: 'containment' },
+      { id: 'np9', source: 'vnet-nextops', target: 'snet-app', type: 'containment' },
+      { id: 'np10', source: 'vnet-nextops', target: 'snet-pe', type: 'containment' },
+      { id: 'np11', source: 'nsg-nextops', target: 'snet-app', type: 'security' },
+      { id: 'np12', source: 'snet-pe', target: 'pe-kv', type: 'network' },
+      { id: 'np13', source: 'pe-kv', target: 'kv-nextops', type: 'reference' },
+    ],
+  },
+
+  {
     id: 'three-tier',
     name: 'Three-Tier Architecture',
     category: 'Application',
