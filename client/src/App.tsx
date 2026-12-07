@@ -17,26 +17,32 @@ import {
   Eye,
   FileCode2,
   Folder,
+  FolderGit2,
   FolderOpen,
   GitBranch,
   GitPullRequest,
   Home,
+  LayoutDashboard,
   Layers,
   LayoutGrid,
   Maximize2,
   Minimize2,
   Moon,
   Network,
+  Package,
   PackageCheck,
   Palette,
   Save,
   Search,
+  Settings,
   SlidersHorizontal,
   Sparkles,
   Sun,
+  TerminalSquare,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { GoogleAuthGate, UserSessionBadge, type AuthUser } from './components/GoogleAuthPanel';
 import type { DiscoveredEnv, ProviderEntry, ScanResponse, SchemaResponse, TerraformVariable, TypeNode } from './types';
 import { FieldRenderer } from './components/FieldRenderer';
 import { ResourceIcon, StudioLogo } from './components/ResourceIcon';
@@ -97,17 +103,55 @@ export default function App() {
   const [activeProject, setActiveProject] = useState<TerrapsProject | null>(null);
   const [compiledResult, setCompiledResult] = useState<CompileResult | null>(null);
   const [v2Validation, setV2Validation] = useState<ValidationResult | null>(null);
+  const [compileStale, setCompileStale] = useState(true);
+  const [authConfig, setAuthConfig] = useState<{ enabled: boolean; clientId: string }>({ enabled: false, clientId: '' });
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
+    Promise.all([
+      fetch('/api/auth/config').then((r) => r.json()).catch(() => ({ enabled: false, clientId: '' })),
+      fetch('/api/auth/me').then((r) => r.json()).catch(() => ({ user: null })),
+    ]).then(([cfg, me]) => {
+      setAuthConfig({ enabled: Boolean(cfg.enabled), clientId: cfg.clientId || '' });
+      setAuthUser(me.user || null);
+      setAuthChecked(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!authChecked) return;
+    if (authConfig.enabled && !authUser) return;
     Promise.all([fetchCatalog(), fetchPatterns(), fetchProjects()])
       .then(([cat, pats, projs]) => {
         setV2Catalog(cat);
         setV2Patterns(pats);
         setV2Projects(projs);
-        if (projs.length > 0) setActiveProject(projs[0]);
+        if (projs.length > 0) {
+          setActiveProject(projs[0]);
+          setCompileStale(true);
+        }
       })
       .catch(() => {});
-  }, []);
+  }, [authChecked, authConfig.enabled, authUser]);
+
+  // Keep tabs in sync: auto-compile when switching to Generated Code tab
+  const navigateToSection = async (nextSection: AppSection) => {
+    setAppSection(nextSection);
+    if (nextSection === 'code' && activeProject && (compileStale || !compiledResult)) {
+      try {
+        const [comp, val] = await Promise.all([
+          compileV2Project(activeProject.id, activeProject.design),
+          validateV2Project(activeProject.id, activeProject.design),
+        ]);
+        setCompiledResult(comp);
+        setV2Validation(val);
+        setCompileStale(false);
+      } catch {
+        // Handled cleanly in CodePreviewPage
+      }
+    }
+  };
   const [sourceMode, setSourceMode] = useState<'local' | 'github'>('local');
   const [localPath, setLocalPath] = useState('');
   const [githubUrl, setGithubUrl] = useState('https://github.com/sanjiivsingh/nextops-azure-paas-infra');
@@ -866,6 +910,15 @@ export default function App() {
     setSaveStatus('');
   };
 
+  if (authChecked && authConfig.enabled && !authUser) {
+    return (
+      <GoogleAuthGate
+        clientId={authConfig.clientId}
+        onAuthenticated={(user) => setAuthUser(user)}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 transition-colors">
       {/* Header */}
@@ -917,6 +970,16 @@ export default function App() {
               <span>by</span>
               <span className="font-semibold text-zinc-900 dark:text-white">Sanjeev Singh</span>
             </a>
+
+            {authUser && (
+              <UserSessionBadge
+                user={authUser}
+                onLogout={async () => {
+                  await fetch('/api/auth/logout', { method: 'POST' });
+                  setAuthUser(null);
+                }}
+              />
+            )}
 
             {/* Theme Palette Switcher */}
             <div className="relative">
@@ -989,32 +1052,36 @@ export default function App() {
         </div>
       </header>
 
-      {/* TerrAPS 2.0 Platform Navigation Strip */}
-      <nav aria-label="Platform sections" className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/70 dark:bg-zinc-950/70 backdrop-blur-sm">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto">
+      {/* TerrAPS 2.0 Platform Navigation Strip (Bigger V1-style typography + icons) */}
+      <nav aria-label="Platform sections" className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-sm">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
           {[
-            { id: 'studio', label: 'Terraform Studio (1.x)' },
-            { id: 'dashboard', label: 'Dashboard' },
-            { id: 'projects', label: 'Projects' },
-            { id: 'designer', label: 'Visual Designer' },
-            { id: 'patterns', label: 'Architecture Patterns' },
-            { id: 'modules', label: 'Modules' },
-            { id: 'code', label: 'Generated Code' },
-            { id: 'settings', label: 'Settings' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setAppSection(item.id as AppSection)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                appSection === item.id
-                  ? 'btn-accent shadow-2xs'
-                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+            { id: 'studio', label: 'Terraform Studio (1.x)', icon: TerminalSquare },
+            { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { id: 'projects', label: 'Projects', icon: FolderGit2 },
+            { id: 'designer', label: 'Visual Designer', icon: Network },
+            { id: 'patterns', label: 'Architecture Patterns', icon: Blocks },
+            { id: 'modules', label: 'Modules', icon: Package },
+            { id: 'code', label: 'Generated Code', icon: Code2 },
+            { id: 'settings', label: 'Settings', icon: Settings },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateToSection(item.id as AppSection)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+                  appSection === item.id
+                    ? 'btn-accent shadow-xs'
+                    : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 
@@ -1023,10 +1090,11 @@ export default function App() {
           <DashboardPage
             projects={v2Projects}
             patterns={v2Patterns}
-            onNavigate={(p) => setAppSection(p as AppSection)}
+            onNavigate={(p) => navigateToSection(p as AppSection)}
             onOpenProject={(proj) => {
               setActiveProject(proj);
-              setAppSection('designer');
+              setCompileStale(true);
+              navigateToSection('designer');
             }}
             onUsePattern={async (pat) => {
               const created = await createV2Project({
@@ -1036,7 +1104,8 @@ export default function App() {
               });
               setV2Projects((prev) => [created, ...prev]);
               setActiveProject(created);
-              setAppSection('designer');
+              setCompileStale(true);
+              navigateToSection('designer');
             }}
           />
         )}
@@ -1049,11 +1118,13 @@ export default function App() {
               const created = await createV2Project(payload);
               setV2Projects((prev) => [created, ...prev]);
               setActiveProject(created);
-              setAppSection('designer');
+              setCompileStale(true);
+              navigateToSection('designer');
             }}
             onOpenProject={(proj) => {
               setActiveProject(proj);
-              setAppSection('designer');
+              setCompileStale(true);
+              navigateToSection('designer');
             }}
           />
         )}
@@ -1063,11 +1134,12 @@ export default function App() {
             project={activeProject}
             catalog={v2Catalog}
             dark={dark}
-            onNavigate={(p) => setAppSection(p as AppSection)}
+            onNavigate={(p) => navigateToSection(p as AppSection)}
             onSaveDesign={async (projectId, design) => {
               const updated = await saveProjectDesign(projectId, design);
               setActiveProject(updated);
               setV2Projects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+              setCompileStale(true);
             }}
             onValidate={async (projectId, design) => {
               const res = await validateV2Project(projectId, design);
@@ -1081,6 +1153,7 @@ export default function App() {
               ]);
               setCompiledResult(comp);
               setV2Validation(val);
+              setCompileStale(false);
               setAppSection('code');
             }}
             onEstimateFinops={(projectId, design) => estimateArchitectureFinops(projectId, design)}
@@ -1098,7 +1171,8 @@ export default function App() {
               });
               setV2Projects((prev) => [created, ...prev]);
               setActiveProject(created);
-              setAppSection('designer');
+              setCompileStale(true);
+              navigateToSection('designer');
             }}
           />
         )}
@@ -1110,7 +1184,7 @@ export default function App() {
             project={activeProject}
             compiled={compiledResult}
             validation={v2Validation}
-            onNavigate={(p) => setAppSection(p as AppSection)}
+            onNavigate={(p) => navigateToSection(p as AppSection)}
           />
         )}
 

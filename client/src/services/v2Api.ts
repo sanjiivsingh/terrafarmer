@@ -46,6 +46,8 @@ export async function createProject(payload: {
   terraformVersion?: string;
   defaultLocation?: string;
   backendStrategy?: string;
+  backendConfig?: Record<string, string>;
+  folderStructure?: 'multi-env' | 'flat-root';
   moduleStrategy?: string;
   patternId?: string;
 }): Promise<TerrapsProject> {

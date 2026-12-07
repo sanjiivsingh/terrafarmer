@@ -62,6 +62,7 @@ export async function createProject(payload = {}) {
       defaultLocation: payload.defaultLocation || 'centralindia',
       backendStrategy: payload.backendStrategy || 'azurerm',
       moduleStrategy: payload.moduleStrategy || 'reusable',
+      folderStructure: payload.folderStructure || 'multi-env',
       backendConfig: payload.backendConfig || {},
     },
   });

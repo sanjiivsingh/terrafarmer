@@ -35,10 +35,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <div className="badge-accent inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-3">
             TerrAPS 2.0 · Azure Infrastructure Platform
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-900 dark:text-white">
             Design Visually. Compile Deterministic Terraform.
           </h2>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-2">
+          <p className="text-base text-zinc-500 dark:text-zinc-400 mt-2.5 leading-relaxed">
             Build multi-environment Azure architectures on a drag-and-drop canvas, validate dependencies, preview modules, download ZIPs, or publish directly to GitHub.
           </p>
         </div>
@@ -47,14 +47,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('projects')}
-            className="btn-accent inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm cursor-pointer"
+            className="btn-accent inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" /> New Azure Project
           </button>
           <button
             type="button"
             onClick={() => onNavigate('studio')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-sm font-semibold cursor-pointer"
           >
             <TerminalSquare className="w-4 h-4 text-accent" /> Open Terraform Studio (1.x)
           </button>
@@ -64,25 +64,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* Quick Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="flex items-center justify-between text-sm font-semibold text-zinc-500">
             <span>Visual Projects</span>
-            <FolderGit2 className="w-4 h-4 text-accent" />
+            <FolderGit2 className="w-5 h-5 text-accent" />
           </div>
-          <div className="text-2xl font-black mt-2">{projects.length}</div>
+          <div className="text-3xl font-black mt-2">{projects.length}</div>
         </div>
         <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="flex items-center justify-between text-sm font-semibold text-zinc-500">
             <span>Azure Patterns</span>
-            <Network className="w-4 h-4 text-accent" />
+            <Network className="w-5 h-5 text-accent" />
           </div>
-          <div className="text-2xl font-black mt-2">{patterns.length}</div>
+          <div className="text-3xl font-black mt-2">{patterns.length}</div>
         </div>
         <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="flex items-center justify-between text-sm font-semibold text-zinc-500">
             <span>Target Environments</span>
-            <Layers className="w-4 h-4 text-accent" />
+            <Layers className="w-5 h-5 text-accent" />
           </div>
-          <div className="text-2xl font-black mt-2">dev · staging · prod</div>
+          <div className="text-2xl font-black mt-2 font-mono">dev · staging · prod</div>
         </div>
       </div>
 

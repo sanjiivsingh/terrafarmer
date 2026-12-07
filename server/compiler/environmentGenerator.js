@@ -321,6 +321,7 @@ ${tfvarsLines.join('\n\n')}
   const backendTf = generateBackendTf({
     strategy: ir.project.backendStrategy,
     envName,
+    flatRoot,
     backendConfig: {
       ...(ir.project.backendConfig || {}),
       ...(envConfig.backend || {}),

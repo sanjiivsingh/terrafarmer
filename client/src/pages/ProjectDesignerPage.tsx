@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Code2,
+  Database,
   DollarSign,
   Play,
   Plus,
@@ -12,6 +13,7 @@ import {
   Undo2,
   XCircle,
 } from 'lucide-react';
+import { BackendStrategyForm } from '../components/BackendStrategyForm';
 import type {
   ArchitectureFinops,
   CatalogComponent,
@@ -55,6 +57,7 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
   const [busy, setBusy] = useState<'save' | 'validate' | 'compile' | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [newEnvInput, setNewEnvInput] = useState('');
+  const [showBackendPanel, setShowBackendPanel] = useState(false);
 
   useEffect(() => {
     setDesign(project?.design || null);
@@ -247,6 +250,20 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowBackendPanel((b) => !b)}
+            title="Configure Terraform backend strategy and state inputs"
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+              showBackendPanel
+                ? 'btn-accent border-transparent'
+                : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Database className="w-3.5 h-3.5" />
+            <span>Backend: {design.project.backendStrategy || 'azurerm'}</span>
+          </button>
+
           {design.components.length > 0 && (
             <button
               type="button"
@@ -346,6 +363,47 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Collapsible Backend Strategy & User Input Editor */}
+      {showBackendPanel && (
+        <div className="rounded-2xl border border-accent bg-white dark:bg-zinc-900 p-4 shadow-sm">
+          <BackendStrategyForm
+            strategy={design.project.backendStrategy || 'azurerm'}
+            config={design.project.backendConfig || {}}
+            onChangeStrategy={(nextStrategy) => {
+              const defaults: Record<string, string> =
+                nextStrategy === 'local'
+                  ? { path: 'terraform.tfstate', workspace_dir: '' }
+                  : nextStrategy === 'azurerm'
+                  ? {
+                      resource_group_name: 'rg-terraform-state',
+                      storage_account_name: 'stterraformstate',
+                      container_name: 'tfstate',
+                      key: '{env}.terraform.tfstate',
+                      use_azuread_auth: 'true',
+                    }
+                  : {};
+              updateDesign({
+                ...design,
+                project: {
+                  ...design.project,
+                  backendStrategy: nextStrategy,
+                  backendConfig: defaults,
+                },
+              });
+            }}
+            onChangeConfig={(nextCfg) =>
+              updateDesign({
+                ...design,
+                project: {
+                  ...design.project,
+                  backendConfig: nextCfg,
+                },
+              })
+            }
+          />
+        </div>
+      )}
 
       {/* Status / Validation Strip */}
       {(statusMsg || (validation && !validation.valid)) && (
