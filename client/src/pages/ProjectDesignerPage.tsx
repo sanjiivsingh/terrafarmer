@@ -4,9 +4,11 @@ import {
   Code2,
   DollarSign,
   Play,
+  Plus,
   Redo2,
   Save,
   ShieldCheck,
+  Trash2,
   Undo2,
   XCircle,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import { PropertiesPanel } from '../designer/PropertiesPanel';
 interface ProjectDesignerPageProps {
   project: TerrapsProject | null;
   catalog: CatalogComponent[];
+  dark?: boolean;
   onSaveDesign: (projectId: string, design: IrDesign) => Promise<void>;
   onValidate: (projectId: string, design: IrDesign) => Promise<ValidationResult>;
   onCompileAndPreview: (projectId: string, design: IrDesign) => Promise<void>;
@@ -35,6 +38,7 @@ interface ProjectDesignerPageProps {
 export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
   project,
   catalog,
+  dark = false,
   onSaveDesign,
   onValidate,
   onCompileAndPreview,
@@ -50,6 +54,7 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
   const [finops, setFinops] = useState<ArchitectureFinops | null>(null);
   const [busy, setBusy] = useState<'save' | 'validate' | 'compile' | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
+  const [newEnvInput, setNewEnvInput] = useState('');
 
   useEffect(() => {
     setDesign(project?.design || null);
@@ -144,7 +149,7 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
             </div>
           </div>
 
-          {/* Environment Tabs */}
+          {/* Environment Tabs + Add Custom Env */}
           <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
             {envKeys.map((env) => (
               <button
@@ -160,7 +165,57 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
                 {env}
               </button>
             ))}
+            <div className="flex items-center gap-1 pl-1 border-l border-zinc-200 dark:border-zinc-800">
+              <input
+                type="text"
+                value={newEnvInput}
+                onChange={(e) => setNewEnvInput(e.target.value)}
+                placeholder="+env"
+                title="Add custom environment (e.g. uat, qa)"
+                className="w-12 bg-transparent text-[11px] font-mono px-1 focus:outline-none"
+              />
+              {newEnvInput.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = newEnvInput.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                    if (!clean || design.environments?.[clean]) return;
+                    updateDesign({
+                      ...design,
+                      environments: {
+                        ...design.environments,
+                        [clean]: { enabled: true, location: design.project.defaultLocation, overrides: {} },
+                      },
+                    });
+                    setActiveEnv(clean);
+                    setNewEnvInput('');
+                  }}
+                  className="p-1 rounded btn-accent cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Folder Structure Toggle */}
+          <select
+            value={design.project.folderStructure || 'multi-env'}
+            onChange={(e) =>
+              updateDesign({
+                ...design,
+                project: {
+                  ...design.project,
+                  folderStructure: e.target.value as 'multi-env' | 'flat-root',
+                },
+              })
+            }
+            title="Choose generated folder structure: Multi-Env (environments/dev,prod) or Flat Root"
+            className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+          >
+            <option value="multi-env">Layout: Multi-Env</option>
+            <option value="flat-root">Layout: Single Root</option>
+          </select>
 
           {/* FinOps Strip */}
           {typeof activeEnvCost === 'number' && (
@@ -172,6 +227,19 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {design.components.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                updateDesign({ ...design, components: [], relationships: [] });
+                setSelectedId(null);
+              }}
+              title="Clear all nodes from canvas"
+              className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleUndo}
@@ -295,6 +363,7 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
             design={design}
             catalog={catalog}
             activeEnv={activeEnv}
+            dark={dark}
             selectedComponentId={selectedId}
             validationErrors={validation?.errors || []}
             onSelectComponent={setSelectedId}

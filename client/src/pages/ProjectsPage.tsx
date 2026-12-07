@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, FolderPlus, Layers } from 'lucide-react';
+import { ArrowRight, FolderPlus, Info, Layers } from 'lucide-react';
 import type { ArchitecturePattern, TerrapsProject } from '../types/v2';
 
 interface ProjectsPageProps {
@@ -11,6 +11,7 @@ interface ProjectsPageProps {
     terraformVersion: string;
     defaultLocation: string;
     backendStrategy: string;
+    folderStructure: 'multi-env' | 'flat-root';
     patternId?: string;
   }) => Promise<void>;
   onOpenProject: (project: TerrapsProject) => void;
@@ -27,7 +28,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
   const [terraformVersion, setTerraformVersion] = useState('>= 1.5.0');
   const [defaultLocation, setDefaultLocation] = useState('centralindia');
   const [backendStrategy, setBackendStrategy] = useState('azurerm');
-  const [patternId, setPatternId] = useState('three-tier');
+  const [folderStructure, setFolderStructure] = useState<'multi-env' | 'flat-root'>('multi-env');
+  const [patternId, setPatternId] = useState('azure-landing-zone');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
@@ -42,6 +44,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
         terraformVersion,
         defaultLocation,
         backendStrategy,
+        folderStructure,
         patternId: patternId || undefined,
       });
     } catch (err) {
@@ -139,7 +142,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                 onChange={(e) => setPatternId(e.target.value)}
                 className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs"
               >
-                <option value="">Blank Canvas</option>
+                <option value="">Blank Canvas (Drag &amp; Drop)</option>
                 {patterns.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -147,6 +150,27 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Folder Structure Control with Hint */}
+          <div>
+            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
+              Folder Structure
+            </label>
+            <select
+              value={folderStructure}
+              onChange={(e) => setFolderStructure(e.target.value as 'multi-env' | 'flat-root')}
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+            >
+              <option value="multi-env">Multi-Env (modules/ + environments/dev,staging,prod/)</option>
+              <option value="flat-root">Single Root (modules/ + root main.tf &amp; terraform.tfvars)</option>
+            </select>
+            <p className="mt-1 text-[11px] text-zinc-400 flex items-center gap-1">
+              <Info className="w-3 h-3 shrink-0" />
+              {folderStructure === 'multi-env'
+                ? 'Recommended for enterprise: isolated state & tfvars per environment, shared for_each child modules.'
+                : 'Ideal for quick single-environment setups: root main.tf orchestrates for_each child modules directly.'}
+            </p>
           </div>
 
           {error && <p className="text-xs text-rose-500 font-medium">{error}</p>}
@@ -182,7 +206,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                   </div>
                   <div className="text-xs text-zinc-500 mt-0.5">{proj.description}</div>
                   <div className="text-[11px] font-mono text-zinc-400 mt-1">
-                    {proj.design?.components?.length || 0} components · {proj.defaultLocation} · backend: {proj.backendStrategy}
+                    {proj.design?.components?.length || 0} components · {proj.design?.project?.folderStructure || 'multi-env'} · {proj.defaultLocation}
                   </div>
                 </div>
                 <button

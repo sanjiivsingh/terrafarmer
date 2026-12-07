@@ -1,0 +1,228 @@
+{
+  "id": "proj-ca1f014b",
+  "name": "azure-landing-zone-project",
+  "description": "Core platform foundation with Resource Group, VNet, Subnet, NSG, Key Vault, Storage, and Log Analytics.",
+  "provider": "azurerm",
+  "terraformVersion": ">= 1.5.0",
+  "defaultLocation": "centralindia",
+  "backendStrategy": "azurerm",
+  "moduleStrategy": "reusable",
+  "design": {
+    "schemaVersion": "1.0",
+    "project": {
+      "id": "proj-ca1f014b",
+      "name": "azure-landing-zone-project",
+      "description": "Core platform foundation with Resource Group, VNet, Subnet, NSG, Key Vault, Storage, and Log Analytics.",
+      "provider": "azurerm",
+      "terraformVersion": ">= 1.5.0",
+      "defaultLocation": "centralindia",
+      "backendStrategy": "azurerm",
+      "moduleStrategy": "reusable",
+      "backendConfig": {
+        "resource_group_name": "rg-terraform-state",
+        "storage_account_name": "stterraformstate",
+        "container_name": "tfstate"
+      }
+    },
+    "components": [
+      {
+        "id": "rg-core",
+        "catalogId": "azure.resource-group",
+        "name": "platform",
+        "properties": {
+          "name": "rg-landing-zone",
+          "location": "centralindia",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 60,
+          "y": 200
+        }
+      },
+      {
+        "id": "vnet-core",
+        "catalogId": "azure.virtual-network",
+        "name": "platform",
+        "properties": {
+          "name": "vnet-landing-zone",
+          "location": "centralindia",
+          "address_space": [
+            "10.0.0.0/16"
+          ],
+          "dns_servers": [],
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 340,
+          "y": 120
+        }
+      },
+      {
+        "id": "snet-shared",
+        "catalogId": "azure.subnet",
+        "name": "shared",
+        "properties": {
+          "name": "snet-shared",
+          "address_prefixes": [
+            "10.0.1.0/24"
+          ],
+          "private_endpoint_network_policies_enabled": true
+        },
+        "position": {
+          "x": 620,
+          "y": 120
+        }
+      },
+      {
+        "id": "nsg-shared",
+        "catalogId": "azure.network-security-group",
+        "name": "shared",
+        "properties": {
+          "name": "nsg-shared",
+          "location": "centralindia",
+          "allow_https_inbound": true,
+          "allow_ssh_inbound": false,
+          "source_address_prefix": "10.0.0.0/16",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 620,
+          "y": 10
+        }
+      },
+      {
+        "id": "kv-core",
+        "catalogId": "azure.key-vault",
+        "name": "platform",
+        "properties": {
+          "name": "kv-lz-platform01",
+          "location": "centralindia",
+          "sku_name": "standard",
+          "enable_rbac_authorization": true,
+          "purge_protection_enabled": true,
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 340,
+          "y": 280
+        }
+      },
+      {
+        "id": "st-diag",
+        "catalogId": "azure.storage-account",
+        "name": "diag",
+        "properties": {
+          "name": "stlzdiag001",
+          "location": "centralindia",
+          "account_tier": "Standard",
+          "account_replication_type": "LRS",
+          "container_name": "assets",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 620,
+          "y": 280
+        }
+      },
+      {
+        "id": "law-core",
+        "catalogId": "azure.log-analytics",
+        "name": "central",
+        "properties": {
+          "name": "law-lz-central",
+          "location": "centralindia",
+          "sku": "PerGB2018",
+          "retention_in_days": 30,
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 340,
+          "y": 420
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "lz1",
+        "source": "rg-core",
+        "target": "vnet-core",
+        "type": "containment"
+      },
+      {
+        "id": "lz2",
+        "source": "rg-core",
+        "target": "nsg-shared",
+        "type": "containment"
+      },
+      {
+        "id": "lz3",
+        "source": "rg-core",
+        "target": "kv-core",
+        "type": "containment"
+      },
+      {
+        "id": "lz4",
+        "source": "rg-core",
+        "target": "st-diag",
+        "type": "containment"
+      },
+      {
+        "id": "lz5",
+        "source": "rg-core",
+        "target": "law-core",
+        "type": "containment"
+      },
+      {
+        "id": "lz6",
+        "source": "vnet-core",
+        "target": "snet-shared",
+        "type": "containment"
+      },
+      {
+        "id": "lz7",
+        "source": "nsg-shared",
+        "target": "snet-shared",
+        "type": "security"
+      }
+    ],
+    "environments": {
+      "dev": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "staging": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "prod": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      }
+    },
+    "patternRefs": [
+      "azure-landing-zone"
+    ]
+  },
+  "lastValidation": null,
+  "lastCompiledAt": null,
+  "createdAt": "2026-12-07T20:07:22.456Z",
+  "updatedAt": "2026-12-07T20:07:22.456Z"
+}

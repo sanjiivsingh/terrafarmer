@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Background,
+  BackgroundVariant,
   Controls,
   MiniMap,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useEdgesState,
   useNodesState,
   useReactFlow,
@@ -13,6 +16,7 @@ import {
   type Node,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { Hand, MousePointer2, Trash2 } from 'lucide-react';
 import { AzureNode, type AzureNodeData } from './AzureNode';
 import type { CatalogComponent, IrDesign, IrRelationship, ValidationIssue } from '../types/v2';
 
@@ -24,6 +28,7 @@ interface InfrastructureCanvasProps {
   design: IrDesign;
   catalog: CatalogComponent[];
   activeEnv: string;
+  dark?: boolean;
   selectedComponentId: string | null;
   validationErrors: ValidationIssue[];
   onSelectComponent: (id: string | null) => void;
@@ -35,6 +40,7 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
   design,
   catalog,
   activeEnv,
+  dark = false,
   selectedComponentId,
   validationErrors,
   onSelectComponent,
@@ -42,6 +48,7 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
   onDropCatalogItem,
 }) => {
   const { screenToFlowPosition } = useReactFlow();
+  const [interactionMode, setInteractionMode] = useState<'select' | 'pan'>('select');
   const catalogMap = useMemo(() => new Map(catalog.map((c) => [c.id, c])), [catalog]);
 
   const errorByComponent = useMemo(() => {
@@ -53,6 +60,21 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
     }
     return map;
   }, [validationErrors]);
+
+  const handleDeleteById = useCallback(
+    (compId: string) => {
+      onChangeDesign(
+        {
+          ...design,
+          components: design.components.filter((c) => c.id !== compId),
+          relationships: design.relationships.filter((r) => r.source !== compId && r.target !== compId),
+        },
+        true
+      );
+      if (selectedComponentId === compId) onSelectComponent(null);
+    },
+    [design, onChangeDesign, selectedComponentId, onSelectComponent]
+  );
 
   const computedNodes: Node<AzureNodeData>[] = useMemo(() => {
     const envOverrides = design.environments?.[activeEnv]?.overrides || {};
@@ -71,13 +93,15 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
           displayName: cat?.displayName || comp.catalogId,
           name: comp.name,
           moduleId: cat?.moduleId || 'custom',
+          instances: Number(comp.properties?.instances || 1),
           hasError: Boolean(errMsg),
           errorMsg: errMsg,
           envOverrideCount: overrideKeys.length,
+          onDeleteNode: handleDeleteById,
         },
       };
     });
-  }, [design, catalogMap, activeEnv, selectedComponentId, errorByComponent]);
+  }, [design, catalogMap, activeEnv, selectedComponentId, errorByComponent, handleDeleteById]);
 
   const computedEdges: Edge[] = useMemo(() => {
     return (design.relationships || []).map((rel) => ({
@@ -87,9 +111,9 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
       label: rel.type,
       animated: rel.type === 'network' || rel.type === 'peering',
       style: { stroke: 'var(--accent)', strokeWidth: 1.75 },
-      labelStyle: { fontSize: 10, fill: '#71717a', fontFamily: 'monospace' },
+      labelStyle: { fontSize: 10, fill: dark ? '#a1a1aa' : '#52525b', fontFamily: 'JetBrains Mono, monospace' },
     }));
-  }, [design.relationships]);
+  }, [design.relationships, dark]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<AzureNodeData>>(computedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(computedEdges);
@@ -101,6 +125,29 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
   useEffect(() => {
     setEdges(computedEdges);
   }, [computedEdges, setEdges]);
+
+  const selectedCount = useMemo(
+    () => nodes.filter((n) => n.selected).length + edges.filter((e) => e.selected).length,
+    [nodes, edges]
+  );
+
+  const handleDeleteSelected = useCallback(() => {
+    const selectedNodeIds = new Set(nodes.filter((n) => n.selected).map((n) => n.id));
+    const selectedEdgeIds = new Set(edges.filter((e) => e.selected).map((e) => e.id));
+    if (selectedNodeIds.size === 0 && selectedEdgeIds.size === 0) return;
+
+    onChangeDesign(
+      {
+        ...design,
+        components: design.components.filter((c) => !selectedNodeIds.has(c.id)),
+        relationships: design.relationships.filter(
+          (r) => !selectedEdgeIds.has(r.id) && !selectedNodeIds.has(r.source) && !selectedNodeIds.has(r.target)
+        ),
+      },
+      true
+    );
+    onSelectComponent(null);
+  }, [nodes, edges, design, onChangeDesign, onSelectComponent]);
 
   const onNodeDragStop = useCallback(
     (_event: unknown, draggedNode: Node<AzureNodeData>) => {
@@ -199,11 +246,16 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
   );
 
   return (
-    <div className="w-full h-[70vh] min-h-[520px] rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+    <div
+      className={`w-full h-[70vh] min-h-[520px] rounded-2xl border overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)] ${
+        dark ? 'border-zinc-800 bg-zinc-950' : 'border-zinc-200/90 bg-[#f8fafc]'
+      }`}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        style={{ backgroundColor: dark ? '#09090b' : '#f8fafc' }}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeDragStop={onNodeDragStop}
@@ -214,15 +266,62 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
         onPaneClick={() => onSelectComponent(null)}
         onDragOver={onDragOver}
         onDrop={onDrop}
+        selectionOnDrag={interactionMode === 'select'}
+        selectionMode={SelectionMode.Partial}
+        panOnDrag={interactionMode === 'pan' ? true : [1, 2]}
+        panOnScroll
         fitView
         deleteKeyCode={['Backspace', 'Delete']}
       >
-        <Background gap={18} size={1} />
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={20}
+          size={1.2}
+          color={dark ? '#27272a' : '#cbd5e1'}
+        />
         <Controls />
         <MiniMap
           nodeStrokeWidth={2}
-          className="!bg-white dark:!bg-zinc-900 !border !border-zinc-200 dark:!border-zinc-800 !rounded-xl"
+          maskColor={dark ? 'rgba(9,9,11,0.7)' : 'rgba(241,245,249,0.75)'}
+          className="!bg-white dark:!bg-zinc-900 !border !border-zinc-200 dark:!border-zinc-800 !rounded-xl !shadow-sm"
         />
+
+        {/* Floating Canvas Interaction Mode + Delete Selected Controls */}
+        <Panel position="top-left" className="flex items-center gap-1.5 bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-800 rounded-xl p-1 shadow-sm backdrop-blur-sm">
+          <button
+            type="button"
+            onClick={() => setInteractionMode('select')}
+            title="Click & Drag to Box-Select"
+            aria-label="Box Select Mode"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+              interactionMode === 'select' ? 'btn-accent' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <MousePointer2 className="w-3.5 h-3.5" /> Select
+          </button>
+          <button
+            type="button"
+            onClick={() => setInteractionMode('pan')}
+            title="Drag to Pan Canvas"
+            aria-label="Pan Mode"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+              interactionMode === 'pan' ? 'btn-accent' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Hand className="w-3.5 h-3.5" /> Pan
+          </button>
+
+          {selectedCount > 0 && (
+            <button
+              type="button"
+              onClick={handleDeleteSelected}
+              title="Delete selected items"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 hover:bg-rose-100 cursor-pointer ml-1"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Delete ({selectedCount})
+            </button>
+          )}
+        </Panel>
       </ReactFlow>
     </div>
   );

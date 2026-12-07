@@ -1062,6 +1062,7 @@ export default function App() {
           <ProjectDesignerPage
             project={activeProject}
             catalog={v2Catalog}
+            dark={dark}
             onNavigate={(p) => setAppSection(p as AppSection)}
             onSaveDesign={async (projectId, design) => {
               const updated = await saveProjectDesign(projectId, design);

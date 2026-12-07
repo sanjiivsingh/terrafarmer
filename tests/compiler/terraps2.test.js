@@ -129,6 +129,32 @@ describe('TerrAPS 2.0 Compiler, Patterns & ZIP Packager', () => {
     assert.ok(loadedZip.file('three-tier-platform/environments/dev/main.tf'));
   });
 
+  it('orchestrates single or multiple Resource Groups via for_each and supports flat-root layout', async () => {
+    const design = {
+      project: {
+        name: 'rg-only',
+        defaultLocation: 'centralindia',
+        folderStructure: 'flat-root',
+      },
+      components: [
+        {
+          id: 'rg-1',
+          catalogId: 'azure.resource-group',
+          name: 'platform',
+          properties: { name: 'rg-platform', location: 'centralindia', instances: 3 },
+        },
+      ],
+      relationships: [],
+    };
+    const res = await compileProject({ design });
+    assert.equal(res.success, true);
+    assert.ok(res.files['main.tf'].includes('source = "./modules/resource-group"'));
+    assert.ok(res.files['modules/resource-group/main.tf'].includes('for_each = var.configs'));
+    assert.ok(res.files['terraform.tfvars'].includes('platform_1'));
+    assert.ok(res.files['terraform.tfvars'].includes('platform_2'));
+    assert.ok(res.files['terraform.tfvars'].includes('platform_3'));
+  });
+
   it('rejects path traversal in ZIP packager', async () => {
     await assert.rejects(
       () => packageProjectZip('bad', { '../../etc/passwd': 'nope' }),

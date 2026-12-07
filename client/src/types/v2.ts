@@ -54,6 +54,7 @@ export interface IrDesign {
     defaultLocation: string;
     backendStrategy: string;
     moduleStrategy: string;
+    folderStructure?: 'multi-env' | 'flat-root';
     backendConfig?: Record<string, string>;
   };
   components: IrComponent[];

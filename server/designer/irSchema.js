@@ -40,6 +40,7 @@ export function migrateIr(rawDesign = {}) {
     defaultLocation: project.defaultLocation || 'centralindia',
     backendStrategy: project.backendStrategy || 'azurerm',
     moduleStrategy: project.moduleStrategy || 'reusable',
+    folderStructure: project.folderStructure === 'flat-root' ? 'flat-root' : 'multi-env',
     backendConfig: {
       resource_group_name: project.backendConfig?.resource_group_name || 'rg-terraform-state',
       storage_account_name: project.backendConfig?.storage_account_name || 'stterraformstate',

@@ -1,0 +1,269 @@
+{
+  "id": "proj-d4635d0c",
+  "name": "hub-and-spoke-project",
+  "description": "Central Hub VNet peered to workload Spoke VNet with isolated subnets, NSG, and central Log Analytics.",
+  "provider": "azurerm",
+  "terraformVersion": ">= 1.5.0",
+  "defaultLocation": "centralindia",
+  "backendStrategy": "azurerm",
+  "moduleStrategy": "reusable",
+  "design": {
+    "schemaVersion": "1.0",
+    "project": {
+      "id": "proj-d4635d0c",
+      "name": "hub-and-spoke-project",
+      "description": "Central Hub VNet peered to workload Spoke VNet with isolated subnets, NSG, and central Log Analytics.",
+      "provider": "azurerm",
+      "terraformVersion": ">= 1.5.0",
+      "defaultLocation": "centralindia",
+      "backendStrategy": "azurerm",
+      "moduleStrategy": "reusable",
+      "backendConfig": {
+        "resource_group_name": "rg-terraform-state",
+        "storage_account_name": "stterraformstate",
+        "container_name": "tfstate"
+      }
+    },
+    "components": [
+      {
+        "id": "rg-net",
+        "catalogId": "azure.resource-group",
+        "name": "network",
+        "properties": {
+          "name": "rg-hub-spoke",
+          "location": "centralindia",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 60,
+          "y": 180
+        }
+      },
+      {
+        "id": "vnet-hub",
+        "catalogId": "azure.virtual-network",
+        "name": "hub",
+        "properties": {
+          "name": "vnet-hub",
+          "location": "centralindia",
+          "address_space": [
+            "10.0.0.0/16"
+          ],
+          "dns_servers": [],
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 340,
+          "y": 80
+        }
+      },
+      {
+        "id": "vnet-spoke",
+        "catalogId": "azure.virtual-network",
+        "name": "spoke1",
+        "properties": {
+          "name": "vnet-spoke-app",
+          "location": "centralindia",
+          "address_space": [
+            "10.1.0.0/16"
+          ],
+          "dns_servers": [],
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 340,
+          "y": 280
+        }
+      },
+      {
+        "id": "snet-hub",
+        "catalogId": "azure.subnet",
+        "name": "hub_shared",
+        "properties": {
+          "name": "snet-hub-shared",
+          "address_prefixes": [
+            "10.0.1.0/24"
+          ],
+          "private_endpoint_network_policies_enabled": true
+        },
+        "position": {
+          "x": 640,
+          "y": 80
+        }
+      },
+      {
+        "id": "snet-spoke",
+        "catalogId": "azure.subnet",
+        "name": "spoke_app",
+        "properties": {
+          "name": "snet-spoke-app",
+          "address_prefixes": [
+            "10.1.1.0/24"
+          ],
+          "private_endpoint_network_policies_enabled": true
+        },
+        "position": {
+          "x": 640,
+          "y": 280
+        }
+      },
+      {
+        "id": "nsg-spoke",
+        "catalogId": "azure.network-security-group",
+        "name": "spoke",
+        "properties": {
+          "name": "nsg-spoke-app",
+          "location": "centralindia",
+          "allow_https_inbound": true,
+          "allow_ssh_inbound": false,
+          "source_address_prefix": "10.0.0.0/16",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 900,
+          "y": 280
+        }
+      },
+      {
+        "id": "law-hub",
+        "catalogId": "azure.log-analytics",
+        "name": "hub",
+        "properties": {
+          "name": "law-hub-sec",
+          "location": "centralindia",
+          "sku": "PerGB2018",
+          "retention_in_days": 30,
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 60,
+          "y": 360
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "hs1",
+        "source": "rg-net",
+        "target": "vnet-hub",
+        "type": "containment"
+      },
+      {
+        "id": "hs2",
+        "source": "rg-net",
+        "target": "vnet-spoke",
+        "type": "containment"
+      },
+      {
+        "id": "hs3",
+        "source": "rg-net",
+        "target": "nsg-spoke",
+        "type": "containment"
+      },
+      {
+        "id": "hs4",
+        "source": "rg-net",
+        "target": "law-hub",
+        "type": "containment"
+      },
+      {
+        "id": "hs5",
+        "source": "vnet-hub",
+        "target": "snet-hub",
+        "type": "containment"
+      },
+      {
+        "id": "hs6",
+        "source": "vnet-spoke",
+        "target": "snet-spoke",
+        "type": "containment"
+      },
+      {
+        "id": "hs7",
+        "source": "vnet-hub",
+        "target": "vnet-spoke",
+        "type": "peering"
+      },
+      {
+        "id": "hs8",
+        "source": "nsg-spoke",
+        "target": "snet-spoke",
+        "type": "security"
+      }
+    ],
+    "environments": {
+      "dev": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "staging": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "prod": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      }
+    },
+    "patternRefs": [
+      "hub-and-spoke"
+    ]
+  },
+  "lastValidation": {
+    "valid": true,
+    "levels": {
+      "schema": {
+        "passed": true,
+        "errors": [],
+        "warnings": []
+      },
+      "graph": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "topologicalOrder": [
+          "rg-net",
+          "law-hub",
+          "nsg-spoke",
+          "vnet-hub",
+          "snet-hub",
+          "vnet-spoke",
+          "snet-spoke"
+        ]
+      },
+      "hclParse": {
+        "passed": true,
+        "checkedFiles": 31,
+        "errors": []
+      },
+      "terraformCli": {
+        "available": true,
+        "fmtPassed": false,
+        "validatePassed": null,
+        "status": "warning",
+        "details": "environments/dev/variables.tf\nenvironments/prod/variables.tf\nenvironments/staging/variables.tf\n | Skipped terraform init/validate (network-free static validation mode)."
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "lastCompiledAt": "2026-12-07T20:06:14.981Z",
+  "createdAt": "2026-12-07T20:06:01.787Z",
+  "updatedAt": "2026-12-07T20:06:15.331Z"
+}

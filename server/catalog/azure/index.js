@@ -79,6 +79,7 @@ export const AZURE_CATALOG = [
       fields: [
         strField('name', { required: true, placeholder: 'rg-platform-dev', hint: 'Azure Resource Group name' }),
         strField('location', { required: true, default: 'centralindia', suggestions: AZURE_LOCATIONS, hint: 'Azure region' }),
+        numField('instances', { default: 1, hint: 'Number of Resource Group instances to generate via for_each' }),
         mapStrField('tags', { default: { managed_by: 'terraps' }, hint: 'Resource tags' }),
       ],
     },

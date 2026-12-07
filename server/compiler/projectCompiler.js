@@ -41,7 +41,8 @@ export async function compileProject({
     Object.assign(files, generateModuleFiles(moduleId, ir.project.terraformVersion));
   }
 
-  // 2. Generate environment root modules
+  // 2. Generate environment root modules (multi-env or flat-root)
+  const isFlatRoot = ir.project.folderStructure === 'flat-root';
   const enabledEnvs = Object.entries(ir.environments || {})
     .filter(([envName, cfg]) => {
       if (Array.isArray(selectedEnvironments) && selectedEnvironments.length > 0) {
@@ -52,8 +53,12 @@ export async function compileProject({
     .map(([envName]) => envName);
 
   const environments = enabledEnvs.length > 0 ? enabledEnvs : ['dev'];
-  for (const envName of environments) {
-    Object.assign(files, generateEnvironmentFiles({ ir, resolved, envName }));
+  if (isFlatRoot) {
+    Object.assign(files, generateEnvironmentFiles({ ir, resolved, envName: environments[0], flatRoot: true }));
+  } else {
+    for (const envName of environments) {
+      Object.assign(files, generateEnvironmentFiles({ ir, resolved, envName, flatRoot: false }));
+    }
   }
 
   // 3. Optional backend bootstrap Terraform deliverable (never auto-executed)
