@@ -18,6 +18,7 @@ import {
   serializeProvidersHcl,
 } from './hclInfraBlocks.js';
 import { estimateTfvarsCost } from './finops.js';
+import v2Router from './routes/v2.js';
 
 const execFileAsync = promisify(execFile);
 const app = express();
@@ -490,6 +491,8 @@ app.post('/api/tfvars/save', async (req, res) => {
     res.status(500).json({ error: err.message || 'Failed to write terraform.tfvars' });
   }
 });
+
+app.use('/api/v2', v2Router);
 
 // Serve built client in production
 const clientDist = path.resolve('client/dist');

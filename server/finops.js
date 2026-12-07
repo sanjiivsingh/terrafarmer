@@ -6,7 +6,7 @@
 const priceCache = new Map();
 let cachedInrRate = { rate: 84.5, fetchedAt: 0 };
 
-async function getUsdToInrRate() {
+export async function getUsdToInrRate() {
   const now = Date.now();
   if (now - cachedInrRate.fetchedAt < 6 * 60 * 60 * 1000) {
     return cachedInrRate.rate;
@@ -50,7 +50,7 @@ async function fetchAzureRetailPrice(filter) {
   }
 }
 
-async function lookupVmMonthlyPrice(region, vmSize, vmOs = 'Linux', priority = 'Regular') {
+export async function lookupVmMonthlyPrice(region, vmSize, vmOs = 'Linux', priority = 'Regular') {
   const filter = `serviceName eq 'Virtual Machines' and armRegionName eq '${region}' and armSkuName eq '${vmSize}' and priceType eq 'Consumption'`;
   const items = await fetchAzureRetailPrice(filter);
   if (items && items.length > 0) {
@@ -106,7 +106,7 @@ async function lookupAppServiceMonthlyPrice(region, skuName, osType = 'Linux') {
   return { monthly: fallbackMap[sku] ?? 13.0, source: 'Azure Retail Rate', currency: 'USD' };
 }
 
-async function lookupPostgresMonthlyPrice(region) {
+export async function lookupPostgresMonthlyPrice(region) {
   const filter = `serviceName eq 'Azure Database for PostgreSQL' and armRegionName eq '${region}' and priceType eq 'Consumption'`;
   const items = await fetchAzureRetailPrice(filter);
   if (items && items.length > 0) {

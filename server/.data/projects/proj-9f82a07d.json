@@ -1,0 +1,303 @@
+{
+  "id": "proj-9f82a07d",
+  "name": "oneps-platform",
+  "description": "Production Azure Terraform infrastructure",
+  "provider": "azurerm",
+  "terraformVersion": ">= 1.5.0",
+  "defaultLocation": "centralindia",
+  "backendStrategy": "azurerm",
+  "moduleStrategy": "reusable",
+  "design": {
+    "schemaVersion": "1.0",
+    "project": {
+      "id": "proj-9f82a07d",
+      "name": "oneps-platform",
+      "description": "Production Azure Terraform infrastructure",
+      "provider": "azurerm",
+      "terraformVersion": ">= 1.5.0",
+      "defaultLocation": "centralindia",
+      "backendStrategy": "azurerm",
+      "moduleStrategy": "reusable",
+      "backendConfig": {
+        "resource_group_name": "rg-terraform-state",
+        "storage_account_name": "stterraformstate",
+        "container_name": "tfstate"
+      }
+    },
+    "components": [
+      {
+        "id": "rg-app",
+        "catalogId": "azure.resource-group",
+        "name": "app",
+        "properties": {
+          "name": "rg-threetier",
+          "location": "centralindia",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 41.37137681159416,
+          "y": 264.83188405797097
+        }
+      },
+      {
+        "id": "vnet-app",
+        "catalogId": "azure.virtual-network",
+        "name": "core",
+        "properties": {
+          "name": "vnet-threetier",
+          "location": "centralindia",
+          "address_space": [
+            "10.10.0.0/16"
+          ],
+          "dns_servers": [],
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 320,
+          "y": 180
+        }
+      },
+      {
+        "id": "snet-app",
+        "catalogId": "azure.subnet",
+        "name": "app",
+        "properties": {
+          "name": "snet-app",
+          "address_prefixes": [
+            "10.10.1.0/24"
+          ],
+          "private_endpoint_network_policies_enabled": true
+        },
+        "position": {
+          "x": 590,
+          "y": 80
+        }
+      },
+      {
+        "id": "snet-db",
+        "catalogId": "azure.subnet",
+        "name": "db",
+        "properties": {
+          "name": "snet-db",
+          "address_prefixes": [
+            "10.10.2.0/24"
+          ],
+          "private_endpoint_network_policies_enabled": true
+        },
+        "position": {
+          "x": 590,
+          "y": 280
+        }
+      },
+      {
+        "id": "nsg-app",
+        "catalogId": "azure.network-security-group",
+        "name": "app",
+        "properties": {
+          "name": "nsg-app",
+          "location": "centralindia",
+          "allow_https_inbound": true,
+          "allow_ssh_inbound": false,
+          "source_address_prefix": "10.0.0.0/16",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 320,
+          "y": 20
+        }
+      },
+      {
+        "id": "vm-app",
+        "catalogId": "azure.linux-vm",
+        "name": "web",
+        "properties": {
+          "name": "vm-web-01",
+          "location": "centralindia",
+          "size": "Standard_B2s",
+          "admin_username": "azureuser",
+          "os_disk_type": "Standard_LRS",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 870,
+          "y": 80
+        }
+      },
+      {
+        "id": "psql-db",
+        "catalogId": "azure.postgresql-flexible",
+        "name": "db",
+        "properties": {
+          "name": "psql-threetier",
+          "location": "centralindia",
+          "sku_name": "B_Standard_B1ms",
+          "storage_mb": 32768,
+          "pg_version": "16",
+          "administrator_login": "psqladmin",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 870,
+          "y": 280
+        }
+      },
+      {
+        "id": "kv-sec",
+        "catalogId": "azure.key-vault",
+        "name": "secrets",
+        "properties": {
+          "name": "kv-threetier-01",
+          "location": "centralindia",
+          "sku_name": "standard",
+          "enable_rbac_authorization": true,
+          "purge_protection_enabled": true,
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 320,
+          "y": 360
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "r1",
+        "source": "rg-app",
+        "target": "vnet-app",
+        "type": "containment"
+      },
+      {
+        "id": "r2",
+        "source": "rg-app",
+        "target": "nsg-app",
+        "type": "containment"
+      },
+      {
+        "id": "r3",
+        "source": "rg-app",
+        "target": "kv-sec",
+        "type": "containment"
+      },
+      {
+        "id": "r4",
+        "source": "rg-app",
+        "target": "vm-app",
+        "type": "containment"
+      },
+      {
+        "id": "r5",
+        "source": "rg-app",
+        "target": "psql-db",
+        "type": "containment"
+      },
+      {
+        "id": "r6",
+        "source": "vnet-app",
+        "target": "snet-app",
+        "type": "containment"
+      },
+      {
+        "id": "r7",
+        "source": "vnet-app",
+        "target": "snet-db",
+        "type": "containment"
+      },
+      {
+        "id": "r8",
+        "source": "nsg-app",
+        "target": "snet-app",
+        "type": "security"
+      },
+      {
+        "id": "r9",
+        "source": "snet-app",
+        "target": "vm-app",
+        "type": "network"
+      },
+      {
+        "id": "r10",
+        "source": "snet-db",
+        "target": "psql-db",
+        "type": "network"
+      }
+    ],
+    "environments": {
+      "dev": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "staging": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "prod": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      }
+    },
+    "patternRefs": [
+      "three-tier"
+    ]
+  },
+  "lastValidation": {
+    "valid": true,
+    "levels": {
+      "schema": {
+        "passed": true,
+        "errors": [],
+        "warnings": []
+      },
+      "graph": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "topologicalOrder": [
+          "resource_group-mxdpg2sd",
+          "rg-app",
+          "kv-sec",
+          "nsg-app",
+          "vnet-app",
+          "snet-app",
+          "snet-db",
+          "psql-db",
+          "vm-app"
+        ]
+      },
+      "hclParse": {
+        "passed": true,
+        "checkedFiles": 39,
+        "errors": []
+      },
+      "terraformCli": {
+        "available": true,
+        "fmtPassed": false,
+        "validatePassed": null,
+        "status": "warning",
+        "details": "environments/dev/variables.tf\nenvironments/prod/variables.tf\nenvironments/staging/variables.tf\n | Skipped terraform init/validate (network-free static validation mode)."
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "lastCompiledAt": "2026-12-07T20:12:42.500Z",
+  "createdAt": "2026-12-07T20:09:11.075Z",
+  "updatedAt": "2026-12-07T20:13:08.651Z"
+}

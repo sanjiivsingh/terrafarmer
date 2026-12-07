@@ -42,9 +42,34 @@ import { FieldRenderer } from './components/FieldRenderer';
 import { ResourceIcon, StudioLogo } from './components/ResourceIcon';
 import { BackendEditor } from './components/BackendEditor';
 import { ProvidersEditor } from './components/ProvidersEditor';
+import type {
+  ArchitecturePattern,
+  CatalogComponent,
+  CompileResult,
+  TerrapsProject,
+  ValidationResult,
+} from './types/v2';
+import {
+  compileProject as compileV2Project,
+  createProject as createV2Project,
+  estimateArchitectureFinops,
+  fetchCatalog,
+  fetchPatterns,
+  fetchProjects,
+  saveProjectDesign,
+  validateProject as validateV2Project,
+} from './services/v2Api';
+import { DashboardPage } from './pages/DashboardPage';
+import { ProjectsPage } from './pages/ProjectsPage';
+import { ProjectDesignerPage } from './pages/ProjectDesignerPage';
+import { ArchitectureLibraryPage } from './pages/ArchitectureLibraryPage';
+import { ModulesCatalogPage } from './pages/ModulesCatalogPage';
+import { CodePreviewPage } from './pages/CodePreviewPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 type StudioTab = 'tfvars' | 'backend' | 'providers';
 type ThemeId = 'emerald' | 'amber' | 'violet' | 'slate' | 'ocean';
+type AppSection = 'studio' | 'dashboard' | 'projects' | 'designer' | 'patterns' | 'modules' | 'code' | 'settings';
 
 const THEME_OPTIONS: Array<{ id: ThemeId; label: string; swatch: string }> = [
   { id: 'emerald', label: 'Emerald', swatch: '#059669' },
@@ -65,6 +90,24 @@ export default function App() {
     return saved && THEME_OPTIONS.some((t) => t.id === saved) ? saved : 'emerald';
   });
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [appSection, setAppSection] = useState<AppSection>('studio');
+  const [v2Catalog, setV2Catalog] = useState<CatalogComponent[]>([]);
+  const [v2Patterns, setV2Patterns] = useState<ArchitecturePattern[]>([]);
+  const [v2Projects, setV2Projects] = useState<TerrapsProject[]>([]);
+  const [activeProject, setActiveProject] = useState<TerrapsProject | null>(null);
+  const [compiledResult, setCompiledResult] = useState<CompileResult | null>(null);
+  const [v2Validation, setV2Validation] = useState<ValidationResult | null>(null);
+
+  useEffect(() => {
+    Promise.all([fetchCatalog(), fetchPatterns(), fetchProjects()])
+      .then(([cat, pats, projs]) => {
+        setV2Catalog(cat);
+        setV2Patterns(pats);
+        setV2Projects(projs);
+        if (projs.length > 0) setActiveProject(projs[0]);
+      })
+      .catch(() => {});
+  }, []);
   const [sourceMode, setSourceMode] = useState<'local' | 'github'>('local');
   const [localPath, setLocalPath] = useState('');
   const [githubUrl, setGithubUrl] = useState('https://github.com/sanjiivsingh/nextops-azure-paas-infra');
@@ -946,7 +989,137 @@ export default function App() {
         </div>
       </header>
 
+      {/* TerrAPS 2.0 Platform Navigation Strip */}
+      <nav aria-label="Platform sections" className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/70 dark:bg-zinc-950/70 backdrop-blur-sm">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto">
+          {[
+            { id: 'studio', label: 'Terraform Studio (1.x)' },
+            { id: 'dashboard', label: 'Dashboard' },
+            { id: 'projects', label: 'Projects' },
+            { id: 'designer', label: 'Visual Designer' },
+            { id: 'patterns', label: 'Architecture Patterns' },
+            { id: 'modules', label: 'Modules' },
+            { id: 'code', label: 'Generated Code' },
+            { id: 'settings', label: 'Settings' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setAppSection(item.id as AppSection)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                appSection === item.id
+                  ? 'btn-accent shadow-2xs'
+                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+        {appSection === 'dashboard' && (
+          <DashboardPage
+            projects={v2Projects}
+            patterns={v2Patterns}
+            onNavigate={(p) => setAppSection(p as AppSection)}
+            onOpenProject={(proj) => {
+              setActiveProject(proj);
+              setAppSection('designer');
+            }}
+            onUsePattern={async (pat) => {
+              const created = await createV2Project({
+                name: `${pat.id}-project`,
+                description: pat.description,
+                patternId: pat.id,
+              });
+              setV2Projects((prev) => [created, ...prev]);
+              setActiveProject(created);
+              setAppSection('designer');
+            }}
+          />
+        )}
+
+        {appSection === 'projects' && (
+          <ProjectsPage
+            projects={v2Projects}
+            patterns={v2Patterns}
+            onCreateProject={async (payload) => {
+              const created = await createV2Project(payload);
+              setV2Projects((prev) => [created, ...prev]);
+              setActiveProject(created);
+              setAppSection('designer');
+            }}
+            onOpenProject={(proj) => {
+              setActiveProject(proj);
+              setAppSection('designer');
+            }}
+          />
+        )}
+
+        {appSection === 'designer' && (
+          <ProjectDesignerPage
+            project={activeProject}
+            catalog={v2Catalog}
+            dark={dark}
+            onNavigate={(p) => setAppSection(p as AppSection)}
+            onSaveDesign={async (projectId, design) => {
+              const updated = await saveProjectDesign(projectId, design);
+              setActiveProject(updated);
+              setV2Projects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+            }}
+            onValidate={async (projectId, design) => {
+              const res = await validateV2Project(projectId, design);
+              setV2Validation(res);
+              return res;
+            }}
+            onCompileAndPreview={async (projectId, design) => {
+              const [comp, val] = await Promise.all([
+                compileV2Project(projectId, design),
+                validateV2Project(projectId, design),
+              ]);
+              setCompiledResult(comp);
+              setV2Validation(val);
+              setAppSection('code');
+            }}
+            onEstimateFinops={(projectId, design) => estimateArchitectureFinops(projectId, design)}
+          />
+        )}
+
+        {appSection === 'patterns' && (
+          <ArchitectureLibraryPage
+            patterns={v2Patterns}
+            onUsePattern={async (pat) => {
+              const created = await createV2Project({
+                name: `${pat.id}-project`,
+                description: pat.description,
+                patternId: pat.id,
+              });
+              setV2Projects((prev) => [created, ...prev]);
+              setActiveProject(created);
+              setAppSection('designer');
+            }}
+          />
+        )}
+
+        {appSection === 'modules' && <ModulesCatalogPage catalog={v2Catalog} />}
+
+        {appSection === 'code' && (
+          <CodePreviewPage
+            project={activeProject}
+            compiled={compiledResult}
+            validation={v2Validation}
+            onNavigate={(p) => setAppSection(p as AppSection)}
+          />
+        )}
+
+        {appSection === 'settings' && (
+          <SettingsPage dark={dark} theme={theme} onToggleDark={() => setDark((d) => !d)} />
+        )}
+
+        {appSection === 'studio' && (
+          <>
         {/* Premium Theme-Aware Landing Hero (shown before first scan) */}
         {!scanResult && (
           <section className="relative overflow-hidden rounded-3xl bg-white dark:bg-zinc-900/80 text-zinc-950 dark:text-white border border-zinc-200/80 dark:border-zinc-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-8 sm:p-12 transition-colors">
@@ -2055,6 +2228,8 @@ export default function App() {
               </div>
             </aside>
           </div>
+        )}
+          </>
         )}
       </main>
 

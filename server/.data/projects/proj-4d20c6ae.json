@@ -1,0 +1,265 @@
+{
+  "id": "proj-4d20c6ae",
+  "name": "azure-platform",
+  "description": "Production Azure Terraform infrastructure",
+  "provider": "azurerm",
+  "terraformVersion": ">= 1.5.0",
+  "defaultLocation": "centralindia",
+  "backendStrategy": "azurerm",
+  "moduleStrategy": "reusable",
+  "design": {
+    "schemaVersion": "1.0",
+    "project": {
+      "id": "proj-4d20c6ae",
+      "name": "azure-platform",
+      "description": "Production Azure Terraform infrastructure",
+      "provider": "azurerm",
+      "terraformVersion": ">= 1.5.0",
+      "defaultLocation": "centralindia",
+      "backendStrategy": "azurerm",
+      "moduleStrategy": "reusable",
+      "backendConfig": {
+        "resource_group_name": "rg-terraform-state",
+        "storage_account_name": "stterraformstate",
+        "container_name": "tfstate"
+      }
+    },
+    "components": [
+      {
+        "id": "resource_group-mxdp28gb",
+        "catalogId": "azure.resource-group",
+        "name": "resource_group_1",
+        "properties": {
+          "name": "rg-app",
+          "location": "centralindia",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 106.09999999999994,
+          "y": -181.5173913043478
+        }
+      },
+      {
+        "id": "virtual_network-mxdp2gab",
+        "catalogId": "azure.virtual-network",
+        "name": "virtual_network_1",
+        "properties": {
+          "name": "vnet-core",
+          "location": "centralindia",
+          "address_space": [
+            "10.0.0.0/16"
+          ],
+          "dns_servers": [],
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 434.4660326086956,
+          "y": -168.35523097826086
+        }
+      },
+      {
+        "id": "subnet-mxdp2zud",
+        "catalogId": "azure.subnet",
+        "name": "subnet_1",
+        "properties": {
+          "name": "snet-app",
+          "address_prefixes": [
+            "10.0.1.0/24"
+          ],
+          "private_endpoint_network_policies_enabled": true
+        },
+        "position": {
+          "x": 711.5616847826086,
+          "y": -78.44653532608694
+        }
+      },
+      {
+        "id": "network_security_group-mxdp3bzh",
+        "catalogId": "azure.network-security-group",
+        "name": "network_security_group_1",
+        "properties": {
+          "name": "nsg-app",
+          "location": "centralindia",
+          "allow_https_inbound": true,
+          "allow_ssh_inbound": false,
+          "source_address_prefix": "10.0.0.0/16",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 175.05733695652168,
+          "y": 77.7882472826087
+        }
+      },
+      {
+        "id": "linux_vm-mxdp4aue",
+        "catalogId": "azure.linux-vm",
+        "name": "linux_vm_1",
+        "properties": {
+          "name": "vm-app-01",
+          "location": "centralindia",
+          "size": "Standard_B2s",
+          "admin_username": "azureuser",
+          "os_disk_type": "Standard_LRS",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 552.3790760869563,
+          "y": 284.1360733695652
+        }
+      },
+      {
+        "id": "public_ip-mxdp4qb2",
+        "catalogId": "azure.public-ip",
+        "name": "public_ip_1",
+        "properties": {
+          "name": "pip-ingress",
+          "location": "centralindia",
+          "sku": "Standard",
+          "allocation_method": "Static",
+          "tags": {
+            "managed_by": "terraps"
+          }
+        },
+        "position": {
+          "x": 944.439945652174,
+          "y": 60.10129076086959
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "rel-1796673604095",
+        "source": "resource_group-mxdp28gb",
+        "target": "virtual_network-mxdp2gab",
+        "type": "containment"
+      },
+      {
+        "id": "rel-1796673623034",
+        "source": "virtual_network-mxdp2gab",
+        "target": "subnet-mxdp2zud",
+        "type": "containment"
+      },
+      {
+        "id": "rel-1796673637026",
+        "source": "subnet-mxdp2zud",
+        "target": "network_security_group-mxdp3bzh",
+        "type": "network"
+      },
+      {
+        "id": "rel-1796673682005",
+        "source": "subnet-mxdp2zud",
+        "target": "linux_vm-mxdp4aue",
+        "type": "network"
+      },
+      {
+        "id": "rel-1796673702124",
+        "source": "linux_vm-mxdp4aue",
+        "target": "public_ip-mxdp4qb2",
+        "type": "reference"
+      }
+    ],
+    "environments": {
+      "dev": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "staging": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      },
+      "prod": {
+        "enabled": true,
+        "location": "centralindia",
+        "overrides": {},
+        "backend": {}
+      }
+    },
+    "patternRefs": [
+      "three-tier"
+    ]
+  },
+  "lastValidation": {
+    "valid": true,
+    "levels": {
+      "schema": {
+        "passed": true,
+        "errors": [],
+        "warnings": []
+      },
+      "graph": {
+        "passed": true,
+        "errors": [],
+        "warnings": [
+          {
+            "code": "IMPLICIT_PARENT_BINDING",
+            "componentId": "network_security_group-mxdp3bzh",
+            "message": "Network Security Group (network_security_group_1) is not explicitly connected to a azure.resource-group; TerrAPS will bind it to the default azure.resource-group."
+          },
+          {
+            "code": "IMPLICIT_PARENT_BINDING",
+            "componentId": "linux_vm-mxdp4aue",
+            "message": "Linux Virtual Machine (linux_vm_1) is not explicitly connected to a azure.resource-group; TerrAPS will bind it to the default azure.resource-group."
+          },
+          {
+            "code": "IMPLICIT_PARENT_BINDING",
+            "componentId": "public_ip-mxdp4qb2",
+            "message": "Public IP (public_ip_1) is not explicitly connected to a azure.resource-group; TerrAPS will bind it to the default azure.resource-group."
+          }
+        ],
+        "topologicalOrder": [
+          "resource_group-mxdp28gb",
+          "virtual_network-mxdp2gab",
+          "subnet-mxdp2zud",
+          "linux_vm-mxdp4aue",
+          "network_security_group-mxdp3bzh",
+          "public_ip-mxdp4qb2"
+        ]
+      },
+      "hclParse": {
+        "passed": true,
+        "checkedFiles": 31,
+        "errors": []
+      },
+      "terraformCli": {
+        "available": true,
+        "fmtPassed": false,
+        "validatePassed": null,
+        "status": "warning",
+        "details": "environments/dev/variables.tf\nenvironments/prod/variables.tf\nenvironments/staging/variables.tf\n | Skipped terraform init/validate (network-free static validation mode)."
+      }
+    },
+    "errors": [],
+    "warnings": [
+      {
+        "code": "IMPLICIT_PARENT_BINDING",
+        "componentId": "network_security_group-mxdp3bzh",
+        "message": "Network Security Group (network_security_group_1) is not explicitly connected to a azure.resource-group; TerrAPS will bind it to the default azure.resource-group."
+      },
+      {
+        "code": "IMPLICIT_PARENT_BINDING",
+        "componentId": "linux_vm-mxdp4aue",
+        "message": "Linux Virtual Machine (linux_vm_1) is not explicitly connected to a azure.resource-group; TerrAPS will bind it to the default azure.resource-group."
+      },
+      {
+        "code": "IMPLICIT_PARENT_BINDING",
+        "componentId": "public_ip-mxdp4qb2",
+        "message": "Public IP (public_ip_1) is not explicitly connected to a azure.resource-group; TerrAPS will bind it to the default azure.resource-group."
+      }
+    ]
+  },
+  "lastCompiledAt": "2026-12-07T20:01:48.927Z",
+  "createdAt": "2026-12-07T19:58:48.243Z",
+  "updatedAt": "2026-12-07T20:01:49.302Z"
+}
