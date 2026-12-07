@@ -1,13 +1,14 @@
 <div align="center">
 
-# TerrAPS
+# TerrAPS 2.0
 
-**One Point Solutions for Terraform — Universal `terraform.tfvars`, `backend.tf` & `provider.tf` Studio**
+**One Point Solutions for Terraform — Visual Azure Infrastructure Designer, `for_each` Module Compiler & `terraform.tfvars` Studio**
 
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-09090B?style=flat-square&logo=nodedotjs&logoColor=FACC15)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-EF4444?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-FACC15?style=flat-square&logo=tailwindcss&logoColor=black)](https://tailwindcss.com/)
-[![Terraform HCL2](https://img.shields.io/badge/HCL2-@cdktf%2Fhcl2json-DC2626?style=flat-square&logo=terraform&logoColor=white)](https://www.terraform.io/)
+[![Live](https://img.shields.io/badge/Live-terraps.oneps.in-059669?style=flat-square)](https://terraps.oneps.in/)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-09090B?style=flat-square&logo=nodedotjs&logoColor=10B981)](https://nodejs.org/)
+[![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-0284C7?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-0F172A?style=flat-square&logo=tailwindcss&logoColor=38BDF8)](https://tailwindcss.com/)
+[![Terraform HCL2](https://img.shields.io/badge/HCL2-@cdktf%2Fhcl2json-7C3AED?style=flat-square&logo=terraform&logoColor=white)](https://www.terraform.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-09090B?style=flat-square)](./LICENSE)
 
 ![TerrAPS Preview](./docs/terraps-preview.png)
@@ -16,98 +17,99 @@
 
 ---
 
-## What TerrAPS Delivers
+## What TerrAPS 2.0 Delivers
 
-**TerrAPS** (*One Point Solutions for Terraform*) is a universal, self-service Infrastructure-as-Code studio that eliminates hand-editing HCL files. Point it at **any GitHub repository URL** or **local Terraform directory** (including via native **Browse** folder picker)—even projects where no `terraform.tfvars`, `backend.tf`, or `provider.tf` exists yet—and it delivers:
+**TerrAPS 2.0** (*One Point Solutions for Terraform*) combines a **Visual Azure Infrastructure Engineering Platform** with the **Terraform Studio (1.x)** in one unified control plane — live at **[terraps.oneps.in](https://terraps.oneps.in/)**.
 
-1. **Universal Terraform Root Discovery**: Recursively scans repositories and presents discovered roots in an expandable folder-wise tree (`environments/`, `modules/`, or `.`).
-2. **Smart `terraform.tfvars` Studio**:
-   - Parses `variables.tf` (and any `*.tf` variable files) via `@cdktf/hcl2json`, supporting primitives, `bool` dropdowns, `list`, `map`, `object`, `optional(type, default)`, and nested `map(object({...}))` structures.
-   - **4-Signal HCL & `dynamic` Block Type Inference**: Automatically infers schemas for untyped (`variable "x" {}`) or `map(any)` variables from `for_each`, `each.value.*`, `dynamic "..."` blocks, `locals`, and child module calls—including nested `map(string)` (`tags`, `labels`, `app_settings`) and `list(string)` (`address_space`, `address_prefixes`) fields.
-   - **Per-Argument Inline Schema Control & Key Renaming**: Switch the type (`string`, `number`, `bool`, `list(string)`, `map(string)`, `object`, `map(object)`, `list(object)`) of **any individual argument at any depth**, add custom fields, and rename map keys inline.
-   - Sorts resources in **cloud provisioning dependency order** inside expandable tiers with cloud resource icons, smart sequential key auto-naming (`subnet1`, `subnet2` → `subnet3`), relational `*_key` dropdowns, focused single-variable editing, and live **Azure FinOps Cost Estimation** (`$ USD` ↔ `₹ INR` with retro coin sound).
-3. **Remote State Configurator (`backend.tf`)**:
-   - Scans existing `terraform { backend "..." { ... } }` blocks for editing, or generates a brand-new `backend.tf` with templates for **`azurerm`**, **`s3`**, **`gcs`**, **`remote`**, and **`local`**.
-4. **Provider & Version Manager (`provider.tf`)**:
-   - Scans existing `required_version` and `required_providers` blocks so you can update versions, add official provider presets (`azurerm`, `aws`, `google`, `http`, `random`, `kubernetes`, `helm`), and save clean HCL anywhere.
+### 1. Visual Infrastructure Designer (`@xyflow/react`)
+- **Drag-and-Drop Azure Catalog (14 Generation-Ready Services)**: Resource Group, Virtual Network, Subnet, Network Security Group, Public IP, Private Endpoint, Private DNS Zone, Linux VM, VM Scale Set, Storage Account, PostgreSQL Flexible Server, Azure SQL Database, Key Vault, and Log Analytics Workspace.
+- **Box Selection, Pan, Undo/Redo & Quick Delete**: Click-and-drag marquee selection, node/edge deletion, duplication, and per-environment overrides (`dev`, `staging`, `prod`, or custom `+env`).
+- **Schema-Driven Property Inspector**: Powered by `FieldRenderer` — supports `instances` scaling (`for_each`), inline type overrides, and safe logical renaming without breaking dependency edges.
 
----
+### 2. `for_each` Child Modules & Deterministic Compiler
+- **IR → Dependency Graph → Module Resolver → Compiler Pipeline**: Decoupled from canvas UI events; detects cycles and missing parent dependencies.
+- **Reusable `for_each = var.configs` Modules**: Generates `modules/<mod>/{main,variables,outputs,versions}.tf` + `README.md`.
+- **Flexible Folder Layouts**:
+  - **Multi-Env**: `modules/` + `environments/{dev,staging,prod}/` (with isolated state & `terraform.tfvars` + `terraform.tfvars.example`).
+  - **Single Root**: `modules/` + root `main.tf`, `variables.tf`, `terraform.tfvars`, `providers.tf`, `backend.tf`.
+- **5 Editable Azure Architecture Patterns**: Three-Tier Architecture, Azure Landing Zone Foundation, Hub-and-Spoke Architecture, Secure Web Application, and Private PaaS Architecture.
 
-## Architecture
+### 3. VS Code-Style Explorer, Validation, ZIP & GitHub Publishing
+- **Collapsible Folder Tree & Line-Numbered Editor**: Inspect all generated modules, environments, and docs before exporting.
+- **Multi-Level Validation Engine**: IR schema, dependency graph, `@cdktf/hcl2json` parsing, and isolated `terraform fmt -check` / `validate`.
+- **Delivery**: One-click **ZIP Download** (`jszip`) or **GitHub Publishing** with repo creation, branch selection, file diff preview, and explicit commit confirmation.
+- **Live FinOps Cost Estimation**: Azure Retail Pricing API integration across all environments (`$ USD` ↔ `₹ INR`).
 
-```mermaid
-flowchart LR
-  UI["React 19 + Tailwind v4 UI<br/>(TerrAPS Landing + tfvars / backend.tf / provider.tf Tabs)"]
-  API["Express API Server<br/>(/api/source/scan, /api/env/schema, /api/tfvars/save)"]
-  SRC["Source Loader<br/>(Native Folder Picker / Local Path / Git Clone)"]
-  AST["HCL2 Parsers<br/>(hclSchema.js + hclInfraBlocks.js)"]
-  HINT["Cloud & Relational Hint Engine<br/>(hints.js)"]
-  SER["HCL Serializers<br/>(tfvars / backend.tf / provider.tf)"]
-
-  UI <--> API
-  API --> SRC --> AST --> HINT --> UI
-  API --> SER --> UI
-```
+### 4. Preserved Terraform Studio (1.x)
+- Scan **any existing local folder** (Windows/macOS/Linux via File System Access API with direct save-back) or **GitHub repository URL**.
+- Parse `variables.tf`, infer untyped/`dynamic` schemas, edit `terraform.tfvars`, `backend.tf`, and `provider.tf`, and estimate live monthly Azure costs.
 
 ---
 
-## Quick Start
+## Architecture & Docs
+
+- [Architecture Overview](./docs/architecture.md)
+- [Infrastructure IR v1.0](./docs/design-ir.md)
+- [Azure Catalog Schema](./docs/catalog-schema.md)
+- [Generated Project Standard](./docs/generated-project-standard.md)
+- [Baseline Audit](./docs/terraps-2.0-baseline-audit.md) & [Progress Log](./docs/terraps-2.0-progress.md)
+
+---
+
+## Quick Start & Testing
 
 ```bash
 git clone https://github.com/sanjiivsingh/terraps.git
 cd terraps
 
-# Install server and client dependencies
 npm install
 npm --prefix client install
 
-# Start both API server (port 4000) and Vite UI (port 5173)
+# Run unit & integration tests (Node.js 22 built-in test runner)
+npm test
+
+# Start API server (port 4000) + Vite client (port 5173)
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser.
-
-### Docker Deployment (Lightweight v1.1.0)
+### Container & Cloudflare Tunnel Hosting
 
 ```bash
 docker compose up -d --build
-# Runs TerrAPS (sanjiivsingh/terraps:1.1.0) on http://127.0.0.1:3020
+# Serves TerrAPS on http://127.0.0.1:3020 -> proxied via cloudflared tunnel (oneps-local) to https://terraps.oneps.in
 ```
-
-## Cross-Platform Folder Browsing & Coming Soon
-
-- **Works on Windows, macOS & Linux**: The **Browse** button uses the browser **File System Access API** (`showDirectoryPicker` / `showSaveFilePicker`) with automatic `<input webkitdirectory>` fallback, uploading only `.tf` / `.tfvars` files to `POST /api/source/upload-scan` so remote users on any OS can scan and save directly to their local machine.
-- **Coming Soon**:
-  - 1-Click Reusable Module & Multi-Environment Scaffolding (`dev/uat/prod`)
-  - Interactive Cloud Architecture & Dependency Graph
-  - Direct GitHub / Azure DevOps Pull Request & CI/CD Export
-  - Live `terraform plan` Diff & FinOps Cost Estimator
 
 ---
 
 ## API Reference
 
+### TerrAPS 2.0 (`/api/v2`)
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
-| `/api/source/upload-scan` | `POST` | Cross-platform browser folder scan accepting uploaded `.tf` / `.tfvars` files from any OS. |
-| `/api/system/pick-folder` | `GET` | Opens native macOS Finder folder picker and returns the selected absolute path. |
-| `/api/source/scan` | `POST` | Scans a local directory or shallow-clones a GitHub URL and returns discovered Terraform roots. |
-| `/api/env/schema` | `GET` | Parses `variables.tf`, `*.tfvars`, `backend`, and `required_providers` in the selected directory. |
-| `/api/schema/parse-type` | `POST` | Parses a custom HCL type expression to override any variable's schema on the fly. |
-| `/api/hcl/preview` | `POST` | Serializes `terraform.tfvars` HCL for live preview. |
-| `/api/hcl/preview-backend` | `POST` | Serializes `terraform { backend "..." { ... } }` HCL. |
-| `/api/hcl/preview-providers` | `POST` | Serializes `terraform { required_version, required_providers { ... } }` HCL. |
-| `/api/finops/estimate` | `POST` | Estimates live monthly Azure cost via the public Azure Retail Prices API with live `USD` / `INR` conversion as you type `tfvars`. |
-| `/api/tfvars/save` | `POST` | Writes generated HCL (`terraform.tfvars`, `backend.tf`, `provider.tf`) to any target path. |
+| `/api/v2/catalog` | `GET` | List generation-ready Azure catalog components |
+| `/api/v2/patterns` | `GET` | List editable Azure architecture patterns |
+| `/api/v2/projects` | `GET`, `POST` | List or create visual Terraform projects |
+| `/api/v2/projects/:id/design` | `GET`, `PUT` | Load or save canonical IR v1.0 design |
+| `/api/v2/projects/:id/validate` | `POST` | Run multi-level IR, graph, HCL, and Terraform CLI validation |
+| `/api/v2/projects/:id/compile` | `POST` | Compile deterministic multi-env / flat-root Terraform project |
+| `/api/v2/projects/:id/download` | `POST` | Package compiled project as a safe ZIP archive |
+| `/api/v2/projects/:id/finops` | `POST` | Estimate monthly Azure infrastructure cost per environment |
+| `/api/v2/projects/:id/github/preview` | `POST` | Preview created/updated files before GitHub commit |
+| `/api/v2/projects/:id/github/publish` | `POST` | Commit generated project to GitHub (requires confirmation) |
+
+### TerrAPS 1.x Studio (`/api`)
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/api/source/scan` & `/api/source/upload-scan` | `POST` | Scan local folder, GitHub URL, or browser-uploaded folder |
+| `/api/env/schema` | `GET` | Parse `variables.tf`, `*.tfvars`, `backend`, and `required_providers` |
+| `/api/schema/parse-type` | `POST` | Parse custom HCL type expression for inline schema override |
+| `/api/hcl/preview*` | `POST` | Serialize `terraform.tfvars`, `backend.tf`, and `provider.tf` |
+| `/api/finops/estimate` | `POST` | Live Azure Retail Pricing cost estimate (`USD` / `INR`) |
+| `/api/tfvars/save` | `POST` | Write generated HCL to target path |
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details.
-
----
-
-## Author
-
-**Sanjeev Singh** — Infrastructure & Platform Engineering ([GitHub](https://github.com/sanjiivsingh))
+MIT License — see [LICENSE](./LICENSE).  
+**Author:** **Sanjeev Singh** ([GitHub](https://github.com/sanjiivsingh))
