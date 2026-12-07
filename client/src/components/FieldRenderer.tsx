@@ -376,8 +376,8 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
                   onClick={() => onChange(s)}
                   className={`text-[11px] px-2 py-0.5 rounded-full border transition cursor-pointer ${
                     strVal === s
-                      ? 'bg-red-600 text-white border-red-600'
-                      : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-red-500'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-500'
                   }`}
                 >
                   {s}
@@ -412,7 +412,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
           <button
             type="button"
             onClick={() => onChange([...arr, isPrimitiveList ? '' : buildEmptyFromNode(typeNode.elem!)])}
-            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/60 cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Add Item
           </button>
@@ -489,7 +489,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
 
     return (
       <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 bg-slate-50/40 dark:bg-slate-900/30">
-        <legend className="px-2 text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-yellow-400 inline-flex items-center gap-2">
+        <legend className="px-2 text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-sky-400 inline-flex items-center gap-2">
           <ResourceIcon name={name} className="w-4 h-4" />
           <span>{name}</span>
           {renderTypeSelector()}
@@ -537,7 +537,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
             <button
               type="button"
               onClick={handleAddObjectField}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-red-500 cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-indigo-500 cursor-pointer"
             >
               <Plus className="w-3 h-3" /> Add Field
             </button>
@@ -601,7 +601,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
             <button
               type="button"
               onClick={handleAddKey}
-              className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-500 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add {newKeyInput.trim() || predictedNextKey}
             </button>
@@ -626,7 +626,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
                       handleRenameKey(entryKey, (e.target as HTMLInputElement).value);
                     }
                   }}
-                  className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-yellow-300 border border-transparent focus:border-red-500 w-44"
+                  className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-sky-300 border border-transparent focus:border-indigo-500 w-44"
                 />
                 <button
                   type="button"
