@@ -90,7 +90,7 @@ router.post('/google', async (req, res) => {
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: req.secure || req.headers['x-forwarded-proto'] === 'https',
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: '/',
     });

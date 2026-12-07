@@ -12,5 +12,7 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=4000
+      - GOOGLE_CLIENT_ID=414365669166-qv0ei4ulukk2i746igitbt3pc7jignds.apps.googleusercontent.com
+      - AUTH_SESSION_SECRET=${AUTH_SESSION_SECRET:-terraps-oneps-session-secret-2026}
     volumes:
       - /Users/sanjeevsingh/DevOps/Terraform:/workspace
