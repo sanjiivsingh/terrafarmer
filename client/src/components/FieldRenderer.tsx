@@ -376,8 +376,8 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
                   onClick={() => onChange(s)}
                   className={`text-[11px] px-2 py-0.5 rounded-full border transition cursor-pointer ${
                     strVal === s
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-500'
+                      ? 'btn-accent border-transparent'
+                      : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover-border-accent'
                   }`}
                 >
                   {s}
@@ -412,9 +412,10 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
           <button
             type="button"
             onClick={() => onChange([...arr, isPrimitiveList ? '' : buildEmptyFromNode(typeNode.elem!)])}
-            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
+            title="Add item"
+            className="badge-accent inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Item
+            <Plus className="w-3.5 h-3.5" /> Add
           </button>
         </div>
         {helpText && <p className="text-xs text-slate-500 dark:text-slate-400">{helpText}</p>}
@@ -489,7 +490,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
 
     return (
       <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 bg-slate-50/40 dark:bg-slate-900/30">
-        <legend className="px-2 text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-sky-400 inline-flex items-center gap-2">
+        <legend className="px-2 text-xs font-semibold uppercase tracking-wide text-accent inline-flex items-center gap-2">
           <ResourceIcon name={name} className="w-4 h-4" />
           <span>{name}</span>
           {renderTypeSelector()}
@@ -537,7 +538,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
             <button
               type="button"
               onClick={handleAddObjectField}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-indigo-500 cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover-border-accent cursor-pointer"
             >
               <Plus className="w-3 h-3" /> Add Field
             </button>
@@ -601,7 +602,7 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
             <button
               type="button"
               onClick={handleAddKey}
-              className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer"
+              className="btn-accent inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add {newKeyInput.trim() || predictedNextKey}
             </button>
@@ -626,19 +627,20 @@ export const FieldRenderer: React.FC<FieldRendererProps> = ({
                       handleRenameKey(entryKey, (e.target as HTMLInputElement).value);
                     }
                   }}
-                  className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-sky-300 border border-transparent focus:border-indigo-500 w-44"
+                  className="badge-accent font-mono text-xs font-bold px-2 py-0.5 rounded w-44"
                 />
                 <button
                   type="button"
+                  title={`Remove ${entryKey}`}
                   aria-label={`Remove ${entryKey}`}
                   onClick={() => {
                     const next = { ...mapVal };
                     delete next[entryKey];
                     onChange(next);
                   }}
-                  className="inline-flex items-center gap-1 text-xs text-rose-500 hover:text-rose-600 px-2 py-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                  className="p-1.5 text-rose-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> Remove
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
 

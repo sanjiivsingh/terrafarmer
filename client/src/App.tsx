@@ -2,10 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Blocks,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Code2,
   Copy,
   Database,
@@ -20,11 +23,15 @@ import {
   Home,
   Layers,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
   Moon,
   Network,
   PackageCheck,
+  Palette,
   Save,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Volume2,
@@ -37,9 +44,27 @@ import { BackendEditor } from './components/BackendEditor';
 import { ProvidersEditor } from './components/ProvidersEditor';
 
 type StudioTab = 'tfvars' | 'backend' | 'providers';
+type ThemeId = 'emerald' | 'amber' | 'violet' | 'slate' | 'ocean';
+
+const THEME_OPTIONS: Array<{ id: ThemeId; label: string; swatch: string }> = [
+  { id: 'emerald', label: 'Emerald', swatch: '#059669' },
+  { id: 'amber', label: 'Obsidian Gold', swatch: '#d97706' },
+  { id: 'violet', label: 'Royal Violet', swatch: '#7c3aed' },
+  { id: 'slate', label: 'Graphite', swatch: '#3f3f46' },
+  { id: 'ocean', label: 'Ocean', swatch: '#0284c7' },
+];
 
 export default function App() {
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('terraps-dark') === 'true';
+  });
+  const [theme, setTheme] = useState<ThemeId>(() => {
+    if (typeof window === 'undefined') return 'emerald';
+    const saved = localStorage.getItem('terraps-theme') as ThemeId | null;
+    return saved && THEME_OPTIONS.some((t) => t.id === saved) ? saved : 'emerald';
+  });
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [sourceMode, setSourceMode] = useState<'local' | 'github'>('local');
   const [localPath, setLocalPath] = useState('');
   const [githubUrl, setGithubUrl] = useState('https://github.com/sanjiivsingh/nextops-azure-paas-infra');
@@ -253,7 +278,13 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    localStorage.setItem('terraps-dark', String(dark));
   }, [dark]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('terraps-theme', theme);
+  }, [theme]);
 
   const activeFileName =
     studioTab === 'backend' ? 'backend.tf' : studioTab === 'providers' ? 'provider.tf' : 'terraform.tfvars';
@@ -399,6 +430,7 @@ export default function App() {
   };
 
   const scanSource = async (mode: 'local' | 'github', target: string, targetBranch = branch) => {
+    dirHandleRef.current = null;
     setScanning(true);
     setScanError('');
     setScanResult(null);
@@ -507,7 +539,15 @@ export default function App() {
     if (typeof window !== 'undefined' && 'showDirectoryPicker' in window) {
       setBrowsing(true);
       try {
-        const handle = await (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker();
+        const picker = (window as unknown as {
+          showDirectoryPicker: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
+        }).showDirectoryPicker;
+        let handle: FileSystemDirectoryHandle;
+        try {
+          handle = await picker({ mode: 'readwrite' });
+        } catch {
+          handle = await picker();
+        }
         dirHandleRef.current = handle;
         setSourceMode('local');
         setLocalPath(handle.name);
@@ -619,7 +659,12 @@ export default function App() {
       setBackendConfig(data.infraBlocks.backend.config || {});
       setRequiredVersion(data.infraBlocks.providers.requiredVersion || '>= 1.5.0');
       setRequiredProviders(data.infraBlocks.providers.requiredProviders || []);
-      setSavePath(data.suggestedSavePath);
+      if (dirHandleRef.current) {
+        const rel = data.relPath && data.relPath !== '.' ? `/${data.relPath}` : '';
+        setSavePath(`${dirHandleRef.current.name}${rel}/${activeFileName}`);
+      } else {
+        setSavePath(data.suggestedSavePath);
+      }
 
       const tierMap: Record<string, boolean> = {};
       for (const v of data.variables) {
@@ -690,9 +735,50 @@ export default function App() {
       ? focusedHclPreview
       : fullHclPreview;
 
+  useEffect(() => {
+    if (!savePath) return;
+    setSavePath((prev) => {
+      if (!prev) return prev;
+      const slashIdx = Math.max(prev.lastIndexOf('/'), prev.lastIndexOf('\\'));
+      if (slashIdx === -1) return activeFileName;
+      return `${prev.slice(0, slashIdx + 1)}${activeFileName}`;
+    });
+  }, [activeFileName]);
+
   const handleSaveToPath = async () => {
     setSaveStatus('');
     try {
+      // If loaded via Browser Folder Picker, write directly back to the exact folder on disk
+      if (dirHandleRef.current && schemaData) {
+        const handleWithPerm = dirHandleRef.current as FileSystemDirectoryHandle & {
+          queryPermission?: (opts: { mode: 'readwrite' }) => Promise<PermissionState>;
+          requestPermission?: (opts: { mode: 'readwrite' }) => Promise<PermissionState>;
+        };
+        if (handleWithPerm.queryPermission && handleWithPerm.requestPermission) {
+          const perm = await handleWithPerm.queryPermission({ mode: 'readwrite' });
+          if (perm !== 'granted') {
+            const req = await handleWithPerm.requestPermission({ mode: 'readwrite' });
+            if (req !== 'granted') {
+              throw new Error('Write permission denied for the selected folder.');
+            }
+          }
+        }
+        let targetDir = dirHandleRef.current;
+        const segments = (schemaData.relPath || '.')
+          .split('/')
+          .filter((seg) => seg && seg !== '.');
+        for (const seg of segments) {
+          targetDir = await targetDir.getDirectoryHandle(seg, { create: true });
+        }
+        const fileHandle = await targetDir.getFileHandle(activeFileName, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(activeSaveHcl);
+        await writable.close();
+        const relDisplay = segments.length > 0 ? `${dirHandleRef.current.name}/${segments.join('/')}` : dirHandleRef.current.name;
+        setSaveStatus(`Saved ${activeFileName} directly to ${relDisplay}/${activeFileName}`);
+        return;
+      }
+
       const res = await fetch('/api/tfvars/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -738,42 +824,44 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 transition-colors">
       {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={resetToOverview}
-              className="flex items-center gap-3.5 text-left cursor-pointer"
+              className="flex items-center gap-3 text-left cursor-pointer"
             >
-              <StudioLogo className="w-12 h-12 shadow-lg" />
+              <StudioLogo className="w-10 h-10 shadow-sm" />
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
-                    Terr<span className="text-indigo-600 dark:text-indigo-400">APS</span>
+                  <h1 className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                    Terr<span className="text-accent">APS</span>
                   </h1>
-                  <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-zinc-950">
+                  <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/90 text-zinc-950">
                     One Point Solutions
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   Terraform Variables, Backend &amp; Provider Studio
                 </p>
               </div>
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {scanResult && (
               <button
                 type="button"
                 onClick={resetToOverview}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-indigo-500 text-xs font-semibold cursor-pointer"
+                title="Back to Overview"
+                aria-label="Overview"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer shadow-2xs"
               >
-                <Home className="w-3.5 h-3.5 text-indigo-500" />
-                Overview
+                <Home className="w-4 h-4 text-accent" />
+                <span className="hidden sm:inline">Overview</span>
               </button>
             )}
 
@@ -781,28 +869,77 @@ export default function App() {
               href="https://github.com/sanjiivsingh"
               target="_blank"
               rel="noreferrer"
-              className="hidden md:inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-indigo-500 transition"
+              className="hidden lg:inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition px-2"
             >
-              <span>Developed by</span>
-              <span className="font-bold text-zinc-900 dark:text-white">Sanjeev Singh</span>
+              <span>by</span>
+              <span className="font-semibold text-zinc-900 dark:text-white">Sanjeev Singh</span>
             </a>
 
+            {/* Theme Palette Switcher */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setThemeMenuOpen((o) => !o)}
+                title="Switch color theme"
+                aria-label="Switch color theme"
+                aria-expanded={themeMenuOpen}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium cursor-pointer shadow-2xs"
+              >
+                <Palette className="w-4 h-4 text-accent" />
+                <span
+                  className="w-2.5 h-2.5 rounded-full ring-1 ring-black/10 dark:ring-white/20"
+                  style={{ backgroundColor: THEME_OPTIONS.find((t) => t.id === theme)?.swatch }}
+                />
+              </button>
+
+              {themeMenuOpen && (
+                <div
+                  className="absolute right-0 mt-2 w-48 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40"
+                  onMouseLeave={() => setThemeMenuOpen(false)}
+                >
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    Accent Theme
+                  </div>
+                  {THEME_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setTheme(opt.id);
+                        setThemeMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+                        theme === opt.id
+                          ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white font-semibold'
+                          : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="w-3 h-3 rounded-full ring-1 ring-black/10 dark:ring-white/20"
+                          style={{ backgroundColor: opt.swatch }}
+                        />
+                        {opt.label}
+                      </span>
+                      {theme === opt.id && <Check className="w-3.5 h-3.5 text-accent" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Light / Dark Mode Toggle (Icon-only) */}
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
-              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-xs font-medium cursor-pointer"
+              title={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+              aria-label={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+              className="inline-flex items-center justify-center p-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer shadow-2xs"
             >
               {dark ? (
-                <>
-                  <Sun className="w-4 h-4 text-yellow-400" />
-                  <span className="hidden sm:inline">Light</span>
-                </>
+                <Sun className="w-4 h-4 text-amber-400" />
               ) : (
-                <>
-                  <Moon className="w-4 h-4 text-zinc-700" />
-                  <span className="hidden sm:inline">Dark</span>
-                </>
+                <Moon className="w-4 h-4 text-zinc-700" />
               )}
             </button>
           </div>
@@ -812,37 +949,40 @@ export default function App() {
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
         {/* Premium Theme-Aware Landing Hero (shown before first scan) */}
         {!scanResult && (
-          <section className="relative overflow-hidden rounded-3xl bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white border border-zinc-200 dark:border-zinc-800 shadow-xl p-8 sm:p-12 transition-colors">
-            {/* Subtle Indigo & Sky Glow */}
-            <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-indigo-500/15 dark:bg-indigo-600/20 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-sky-400/20 dark:bg-sky-400/15 blur-3xl" />
+          <section className="relative overflow-hidden rounded-3xl bg-white dark:bg-zinc-900/80 text-zinc-950 dark:text-white border border-zinc-200/80 dark:border-zinc-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-8 sm:p-12 transition-colors">
+            {/* Subtle Theme Glow */}
+            <div
+              className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full blur-3xl"
+              style={{ backgroundColor: 'var(--accent-glow)' }}
+            />
+            <div className="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-amber-400/15 dark:bg-amber-400/10 blur-3xl" />
 
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-7 flex flex-col gap-6">
                 <div className="flex items-center gap-3.5">
-                  <StudioLogo className="w-16 h-16 shadow-xl shrink-0" />
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold tracking-wide uppercase">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-yellow-400" />
+                  <StudioLogo className="w-16 h-16 shadow-lg shrink-0" />
+                  <div className="badge-accent inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wide uppercase">
+                    <Sparkles className="w-3.5 h-3.5" />
                     One Point Solutions for Terraform
                   </div>
                 </div>
 
                 <h2 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.12]">
                   Stop Hand-Editing HCL.
-                  <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-sky-500 to-zinc-900 dark:from-indigo-400 dark:via-sky-300 dark:to-white">
+                  <span className="block mt-1 text-accent">
                     Ship Production Terraform Faster.
                   </span>
                 </h2>
 
                 <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
                   <strong className="text-zinc-950 dark:text-white">TerrAPS</strong> is your unified control plane for any Terraform repository—whether{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-indigo-600 dark:text-sky-300 font-mono text-sm">terraform.tfvars</code>{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-accent font-mono text-sm">terraform.tfvars</code>{' '}
                   already exists or you start fresh from{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-indigo-600 dark:text-sky-300 font-mono text-sm">variables.tf</code>.
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-accent font-mono text-sm">variables.tf</code>.
                   Generate dependency-ordered variables, configure{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-indigo-600 dark:text-sky-300 font-mono text-sm">backend.tf</code>,
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-accent font-mono text-sm">backend.tf</code>,
                   and manage{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-indigo-600 dark:text-sky-300 font-mono text-sm">required_providers</code>{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-accent font-mono text-sm">required_providers</code>{' '}
                   in seconds.
                 </p>
 
@@ -854,7 +994,7 @@ export default function App() {
                       setSourceMode('local');
                       scannerInputRef.current?.focus();
                     }}
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition cursor-pointer"
+                    className="btn-accent inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold shadow-md cursor-pointer"
                   >
                     <FolderOpen className="w-4 h-4" />
                     Scan Local Project
@@ -867,9 +1007,9 @@ export default function App() {
                       setSourceMode('github');
                       scannerInputRef.current?.focus();
                     }}
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-sm font-bold shadow-lg transition cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-sm font-bold shadow-md transition cursor-pointer"
                   >
-                    <GitBranch className="w-4 h-4 text-indigo-400 dark:text-indigo-600" />
+                    <GitBranch className="w-4 h-4 text-accent" />
                     Import GitHub Repo
                   </button>
 
@@ -956,7 +1096,7 @@ export default function App() {
           <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-6 sm:p-8 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
               <div>
-                <span className="text-xs font-bold uppercase tracking-widest text-indigo-500 dark:text-indigo-400">
+                <span className="text-xs font-bold uppercase tracking-widest text-accent">
                   Interactive Preview · Hover Cards to Animate
                 </span>
                 <h3 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white mt-0.5">
@@ -1091,7 +1231,7 @@ export default function App() {
                   onClick={() => setSourceMode('local')}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     sourceMode === 'local'
-                      ? 'bg-indigo-600 text-white shadow-xs'
+                      ? 'btn-accent shadow-xs'
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                   }`}
                 >
@@ -1102,7 +1242,7 @@ export default function App() {
                   onClick={() => setSourceMode('github')}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     sourceMode === 'github'
-                      ? 'bg-indigo-600 text-white shadow-xs'
+                      ? 'btn-accent shadow-xs'
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                   }`}
                 >
@@ -1161,9 +1301,10 @@ export default function App() {
                     type="button"
                     onClick={handleBrowseFolder}
                     disabled={browsing}
+                    title="Browse Local Folder"
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold shrink-0 cursor-pointer"
                   >
-                    <FolderOpen className="w-4 h-4 text-indigo-500" />
+                    <FolderOpen className="w-4 h-4 text-accent" />
                     {browsing ? 'Opening...' : 'Browse'}
                   </button>
                 )}
@@ -1181,7 +1322,7 @@ export default function App() {
               <button
                 type="submit"
                 disabled={scanning}
-                className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition cursor-pointer shrink-0"
+                className="btn-accent px-6 py-2.5 rounded-xl disabled:opacity-60 text-sm font-bold shadow-sm cursor-pointer shrink-0"
               >
                 {scanning ? 'Analyzing Project...' : 'Load & Analyze Project'}
               </button>
@@ -1253,8 +1394,8 @@ export default function App() {
                                 onClick={() => handleSelectEnv(scanResult.sourceId, env)}
                                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
                                   active
-                                    ? 'border-indigo-500 bg-indigo-600 text-white shadow-sm'
-                                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-400 text-zinc-700 dark:text-zinc-200'
+                                    ? 'btn-accent border-transparent shadow-sm'
+                                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover-border-accent text-zinc-700 dark:text-zinc-200'
                                 }`}
                               >
                                 <Layers className="w-4 h-4" />
@@ -1296,21 +1437,21 @@ export default function App() {
 
         {/* Studio Mode Tabs */}
         {schemaData && (
-          <div className="flex flex-wrap items-center gap-3 p-2 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2.5 p-1.5 rounded-2xl bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => setStudioTab('tfvars')}
-              className={`flex-1 min-w-[200px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-bold transition cursor-pointer ${
+              className={`flex-1 min-w-[200px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
                 studioTab === 'tfvars'
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md ring-1 ring-white/20'
-                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
+                  ? 'btn-accent shadow-sm'
+                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800/80 hover:text-zinc-950 dark:hover:text-white'
               }`}
             >
-              <FileCode2 className="w-5 h-5" />
-              <span>Variables Editor (terraform.tfvars)</span>
+              <FileCode2 className="w-4 h-4" />
+              <span>Variables (terraform.tfvars)</span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full ${
-                  studioTab === 'tfvars' ? 'bg-white/20 text-white' : 'bg-zinc-200/80 dark:bg-white/15'
+                  studioTab === 'tfvars' ? 'bg-white/20' : 'bg-zinc-300/70 dark:bg-white/10'
                 }`}
               >
                 {schemaData.variables.length}
@@ -1320,17 +1461,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setStudioTab('backend')}
-              className={`flex-1 min-w-[200px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-bold transition cursor-pointer ${
+              className={`flex-1 min-w-[200px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
                 studioTab === 'backend'
-                  ? 'bg-gradient-to-r from-sky-600 to-cyan-500 text-white shadow-md ring-1 ring-white/20'
-                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
+                  ? 'btn-accent shadow-sm'
+                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800/80 hover:text-zinc-950 dark:hover:text-white'
               }`}
             >
-              <Database className="w-5 h-5" />
-              <span>Remote State Backend (backend.tf)</span>
+              <Database className="w-4 h-4" />
+              <span>Backend (backend.tf)</span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full ${
-                  studioTab === 'backend' ? 'bg-white/20 text-white' : 'bg-zinc-200/80 dark:bg-white/15'
+                  studioTab === 'backend' ? 'bg-white/20' : 'bg-zinc-300/70 dark:bg-white/10'
                 }`}
               >
                 {schemaData.infraBlocks.backend.exists ? schemaData.infraBlocks.backend.type : 'New'}
@@ -1340,17 +1481,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setStudioTab('providers')}
-              className={`flex-1 min-w-[200px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-bold transition cursor-pointer ${
+              className={`flex-1 min-w-[200px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
                 studioTab === 'providers'
-                  ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md ring-1 ring-white/20'
-                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
+                  ? 'btn-accent shadow-sm'
+                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800/80 hover:text-zinc-950 dark:hover:text-white'
               }`}
             >
-              <PackageCheck className="w-5 h-5" />
-              <span>Required Providers (provider.tf)</span>
+              <PackageCheck className="w-4 h-4" />
+              <span>Providers (provider.tf)</span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full ${
-                  studioTab === 'providers' ? 'bg-white/20 text-white' : 'bg-zinc-200/80 dark:bg-white/15'
+                  studioTab === 'providers' ? 'bg-white/20' : 'bg-zinc-300/70 dark:bg-white/10'
                 }`}
               >
                 {schemaData.infraBlocks.providers.requiredProviders.length}
@@ -1385,45 +1526,46 @@ export default function App() {
             {studioTab === 'tfvars' ? (
               <>
                 {/* Left Sidebar: Terraform Variables Navigator */}
-                <aside className="lg:col-span-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 p-4 lg:sticky lg:top-20 shadow-sm">
+                <aside className="lg:col-span-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 p-4 lg:sticky lg:top-20 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
                   <div className="flex items-start justify-between mb-3 gap-2">
                     <div>
                       <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-800 dark:text-zinc-100">
                         Terraform Variables
                       </h2>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Select a variable to assign its value
+                        Select a variable to configure
                       </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => toggleAllTiers(true)}
-                        className="text-[10px] px-1.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                        title="Expand all groups"
+                        aria-label="Expand all groups"
+                        className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 cursor-pointer"
                       >
-                        Expand
+                        <ChevronsUpDown className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => toggleAllTiers(false)}
-                        className="text-[10px] px-1.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                        title="Collapse all groups"
+                        aria-label="Collapse all groups"
+                        className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 cursor-pointer"
                       >
-                        Collapse
+                        <ChevronsDownUp className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setViewMode((m) => (m === 'focused' ? 'all' : 'focused'))}
                         title={viewMode === 'focused' ? 'Show all variables in editor' : 'Focus on selected variable'}
-                        className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 cursor-pointer"
+                        aria-label={viewMode === 'focused' ? 'Show all variables' : 'Focus selected variable'}
+                        className="badge-accent p-1.5 rounded-lg cursor-pointer"
                       >
                         {viewMode === 'focused' ? (
-                          <>
-                            <LayoutGrid className="w-3 h-3" /> All
-                          </>
+                          <LayoutGrid className="w-3.5 h-3.5" />
                         ) : (
-                          <>
-                            <Eye className="w-3 h-3" /> Focus
-                          </>
+                          <Eye className="w-3.5 h-3.5" />
                         )}
                       </button>
                     </div>
@@ -1484,7 +1626,7 @@ export default function App() {
                                     }}
                                     className={`w-full text-left flex items-center justify-between px-2 py-2 rounded-xl text-xs transition cursor-pointer ${
                                       isActive
-                                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 font-semibold ring-1 ring-indigo-500/50'
+                                        ? 'badge-accent font-semibold'
                                         : 'hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300'
                                     }`}
                                   >
@@ -1568,9 +1710,11 @@ export default function App() {
                                 setCustomTypeExpr(v.typeRaw || 'string');
                               }
                             }}
-                            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:border-indigo-500 text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                            title="Override variable schema type"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 hover-border-accent text-zinc-700 dark:text-zinc-200 cursor-pointer"
                           >
-                            Change Schema
+                            <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
+                            <span>Schema</span>
                           </button>
                         </div>
                       </div>
@@ -1582,9 +1726,9 @@ export default function App() {
                       )}
 
                       {schemaEditorVar === v.name && (
-                        <div className="mb-4 rounded-xl border border-indigo-500/30 bg-zinc-50 dark:bg-zinc-950/80 p-3.5 flex flex-col gap-2.5">
+                        <div className="mb-4 rounded-xl border border-accent bg-zinc-50 dark:bg-zinc-950/80 p-3.5 flex flex-col gap-2.5">
                           <div className="text-xs font-bold text-zinc-800 dark:text-zinc-100">
-                            Override Variable Schema (<code className="font-mono text-indigo-500">{v.name}</code>)
+                            Override Variable Schema (<code className="font-mono text-accent">{v.name}</code>)
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {[
@@ -1600,7 +1744,7 @@ export default function App() {
                                 key={preset}
                                 type="button"
                                 onClick={() => handleOverrideSchema(v.name, preset)}
-                                className="text-[11px] font-mono px-2 py-1 rounded-md border border-zinc-300 dark:border-zinc-700 hover:border-indigo-500 hover:bg-indigo-500/10 cursor-pointer"
+                                className="text-[11px] font-mono px-2 py-1 rounded-md border border-zinc-300 dark:border-zinc-700 hover-border-accent cursor-pointer"
                               >
                                 {preset}
                               </button>
@@ -1617,7 +1761,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleOverrideSchema(v.name, customTypeExpr)}
-                              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+                              className="btn-accent px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
                             >
                               Apply
                             </button>
@@ -1705,10 +1849,10 @@ export default function App() {
             )}
 
             {/* Right: Live HCL Preview, FinOps Cost & Export */}
-            <aside className="lg:col-span-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 p-4 lg:sticky lg:top-20 flex flex-col gap-4 shadow-sm">
+            <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 p-4 lg:sticky lg:top-20 flex flex-col gap-4 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Code2 className="w-4 h-4 text-indigo-500" />
+                  <Code2 className="w-4 h-4 text-accent" />
                   <div>
                     <h2 className="text-sm font-bold">
                       {studioTab === 'backend'
@@ -1729,24 +1873,34 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setPreviewMode((p) => (p === 'focused' ? 'full' : 'focused'))}
-                      className="text-[11px] px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 font-medium cursor-pointer"
+                      title={previewMode === 'focused' ? 'Show full file' : 'Focus selected variable'}
+                      aria-label={previewMode === 'focused' ? 'Show full file' : 'Focus selected variable'}
+                      className="badge-accent p-1.5 rounded-lg cursor-pointer"
                     >
-                      {previewMode === 'focused' ? 'Show Full File' : 'Focus Selected'}
+                      {previewMode === 'focused' ? (
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Minimize2 className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    title={copied ? 'Copied!' : 'Copy HCL'}
+                    aria-label="Copy HCL"
+                    className="inline-flex items-center justify-center p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                   >
-                    <Copy className="w-3.5 h-3.5" /> {copied ? 'Copied!' : 'Copy'}
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    title={`Download ${activeFileName}`}
+                    aria-label={`Download ${activeFileName}`}
+                    className="inline-flex items-center justify-center p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" /> Download
+                    <Download className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -1851,14 +2005,14 @@ export default function App() {
                 {displayedHcl}
               </pre>
 
-              {/* Save Anywhere Panel with Folder Picker */}
+              {/* Save to Target Location */}
               <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex flex-col gap-2.5">
                 <label htmlFor="save-path" className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                  Save {activeFileName} Anywhere (Choose Folder or Path)
+                  Save {activeFileName} to Source Location
                 </label>
-                {schemaData.sourceMode === 'browser' && (
+                {schemaData.sourceMode === 'browser' && !dirHandleRef.current && (
                   <p className="text-[11px] text-amber-700 dark:text-yellow-300 bg-yellow-400/10 border border-yellow-400/30 rounded-lg px-2.5 py-1.5">
-                    Loaded from browser folder — click <strong>Download</strong> or <strong>Browse</strong> to save directly to your PC.
+                    Loaded from browser fallback — click <strong>Browse</strong> to save directly to your PC.
                   </p>
                 )}
                 <div className="flex gap-2">
@@ -1873,16 +2027,17 @@ export default function App() {
                     type="button"
                     onClick={handleBrowseSaveFolder}
                     disabled={browsingSave}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold shrink-0 cursor-pointer"
+                    title="Choose another save location"
+                    aria-label="Choose another save location"
+                    className="inline-flex items-center justify-center px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold shrink-0 cursor-pointer"
                   >
-                    <FolderOpen className="w-3.5 h-3.5 text-indigo-500" />
-                    {browsingSave ? '...' : 'Browse'}
+                    <FolderOpen className="w-4 h-4 text-accent" />
                   </button>
                 </div>
                 <button
                   type="button"
                   onClick={handleSaveToPath}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+                  className="btn-accent w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm cursor-pointer"
                 >
                   <Save className="w-4 h-4" /> Save {activeFileName}
                 </button>
@@ -1910,7 +2065,7 @@ export default function App() {
           href="https://github.com/sanjiivsingh"
           target="_blank"
           rel="noreferrer"
-          className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="font-bold text-accent hover:underline"
         >
           Sanjeev Singh
         </a>{' '}
