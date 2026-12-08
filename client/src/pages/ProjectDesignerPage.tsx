@@ -192,13 +192,46 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
       name: `${short}_${count}`,
       properties: nextProps,
       position: position || {
-        x: 140 + (design.components.length % 4) * 230,
-        y: 100 + Math.floor(design.components.length / 4) * 140,
+        x: 140 + (design.components.length % 4) * 260,
+        y: 100 + Math.floor(design.components.length / 4) * 160,
       },
     };
+
+    // Smart auto-connect to existing parent Resource Group / VNet / Subnet so beginners never hit missing-parent errors
+    const autoRels = [...design.relationships];
+    const rg = design.components.find((c) => c.catalogId === 'azure.resource-group');
+    const vnet = design.components.find((c) => c.catalogId === 'azure.virtual-network');
+    const subnet = design.components.find((c) => c.catalogId === 'azure.subnet');
+
+    if (item.id !== 'azure.resource-group' && rg) {
+      autoRels.push({
+        id: `rel-rg-${newComp.id}`,
+        source: rg.id,
+        target: newComp.id,
+        type: 'containment',
+      });
+    }
+    if (item.id === 'azure.subnet' && vnet) {
+      autoRels.push({
+        id: `rel-vnet-${newComp.id}`,
+        source: vnet.id,
+        target: newComp.id,
+        type: 'containment',
+      });
+    }
+    if ((item.id === 'azure.linux-vm' || item.id === 'azure.vm-scale-set' || item.id === 'azure.private-endpoint') && subnet) {
+      autoRels.push({
+        id: `rel-snet-${newComp.id}`,
+        source: subnet.id,
+        target: newComp.id,
+        type: 'network',
+      });
+    }
+
     updateDesign({
       ...design,
       components: [...design.components, newComp],
+      relationships: autoRels,
     });
     setSelectedId(newComp.id);
   };

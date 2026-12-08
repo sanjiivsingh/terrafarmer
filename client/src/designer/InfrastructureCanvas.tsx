@@ -82,6 +82,32 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
       const cat = catalogMap.get(comp.catalogId);
       const errMsg = errorByComponent.get(comp.id);
       const overrideKeys = Object.keys(envOverrides[comp.id] || {});
+      const props = { ...(comp.properties || {}), ...(envOverrides[comp.id] || {}) } as Record<string, unknown>;
+
+      const bundleBadges: string[] = [];
+      if (comp.catalogId === 'azure.linux-vm') {
+        bundleBadges.push('+NIC');
+        if (props.attach_public_ip) bundleBadges.push('+Public IP');
+        if (props.enable_system_identity !== false) bundleBadges.push('+Identity');
+        if (props.install_vm_extension) bundleBadges.push('+Extension');
+      } else if (comp.catalogId === 'azure.postgresql-flexible') {
+        if (props.public_network_access_enabled) {
+          bundleBadges.push('Public + Firewall');
+        } else {
+          bundleBadges.push('Private DNS + VNet Link');
+        }
+      } else if (comp.catalogId === 'azure.sql-database' || comp.catalogId === 'azure.key-vault' || comp.catalogId === 'azure.storage-account') {
+        if (props.create_private_endpoint) bundleBadges.push('+Private Endpoint');
+      }
+
+      const subtitle =
+        (Array.isArray(props.address_space) && props.address_space[0]) ||
+        (Array.isArray(props.address_prefixes) && props.address_prefixes[0]) ||
+        (props.size as string) ||
+        (props.sku_name as string) ||
+        (props.location as string) ||
+        comp.name;
+
       return {
         id: comp.id,
         type: 'azureNode',
@@ -92,8 +118,9 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
           catalogId: comp.catalogId,
           displayName: cat?.displayName || comp.catalogId,
           name: comp.name,
-          moduleId: cat?.moduleId || 'custom',
-          instances: Number(comp.properties?.instances || 1),
+          resourceName: String(props.name || props.server_name || comp.name),
+          subtitle: String(subtitle),
+          bundleBadges,
           hasError: Boolean(errMsg),
           errorMsg: errMsg,
           envOverrideCount: overrideKeys.length,
