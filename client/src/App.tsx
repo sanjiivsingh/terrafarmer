@@ -25,6 +25,7 @@ import {
   LayoutDashboard,
   Layers,
   LayoutGrid,
+  LogIn,
   Maximize2,
   Minimize2,
   Moon,
@@ -42,7 +43,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { GoogleAuthGate, UserSessionBadge, type AuthUser } from './components/GoogleAuthPanel';
+import { GoogleAuthModal, UserSessionBadge, type AuthUser } from './components/GoogleAuthPanel';
 import type { DiscoveredEnv, ProviderEntry, ScanResponse, SchemaResponse, TerraformVariable, TypeNode } from './types';
 import { FieldRenderer } from './components/FieldRenderer';
 import { ResourceIcon, StudioLogo } from './components/ResourceIcon';
@@ -106,7 +107,9 @@ export default function App() {
   const [compileStale, setCompileStale] = useState(true);
   const [authConfig, setAuthConfig] = useState<{ enabled: boolean; clientId: string }>({ enabled: false, clientId: '' });
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalReason, setAuthModalReason] = useState('');
+  const pendingAuthActionRef = useRef<(() => void | Promise<void>) | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -115,13 +118,10 @@ export default function App() {
     ]).then(([cfg, me]) => {
       setAuthConfig({ enabled: Boolean(cfg.enabled), clientId: cfg.clientId || '' });
       setAuthUser(me.user || null);
-      setAuthChecked(true);
     });
   }, []);
 
   useEffect(() => {
-    if (!authChecked) return;
-    if (authConfig.enabled && !authUser) return;
     Promise.all([fetchCatalog(), fetchPatterns(), fetchProjects()])
       .then(([cat, pats, projs]) => {
         setV2Catalog(cat);
@@ -133,7 +133,17 @@ export default function App() {
         }
       })
       .catch(() => {});
-  }, [authChecked, authConfig.enabled, authUser]);
+  }, []);
+
+  const requireAuth = (reason: string, action: () => void | Promise<void>) => {
+    if (!authConfig.enabled || authUser) {
+      void action();
+      return;
+    }
+    pendingAuthActionRef.current = action;
+    setAuthModalReason(reason);
+    setAuthModalOpen(true);
+  };
 
   // Keep tabs in sync: auto-compile when switching to Generated Code tab
   const navigateToSection = async (nextSection: AppSection) => {
@@ -832,61 +842,65 @@ export default function App() {
     });
   }, [activeFileName]);
 
-  const handleSaveToPath = async () => {
-    setSaveStatus('');
-    try {
-      // If loaded via Browser Folder Picker, write directly back to the exact folder on disk
-      if (dirHandleRef.current && schemaData) {
-        const handleWithPerm = dirHandleRef.current as FileSystemDirectoryHandle & {
-          queryPermission?: (opts: { mode: 'readwrite' }) => Promise<PermissionState>;
-          requestPermission?: (opts: { mode: 'readwrite' }) => Promise<PermissionState>;
-        };
-        if (handleWithPerm.queryPermission && handleWithPerm.requestPermission) {
-          const perm = await handleWithPerm.queryPermission({ mode: 'readwrite' });
-          if (perm !== 'granted') {
-            const req = await handleWithPerm.requestPermission({ mode: 'readwrite' });
-            if (req !== 'granted') {
-              throw new Error('Write permission denied for the selected folder.');
+  const handleSaveToPath = () => {
+    requireAuth(`Sign in with Google to save ${activeFileName} directly to disk.`, async () => {
+      setSaveStatus('');
+      try {
+        // If loaded via Browser Folder Picker, write directly back to the exact folder on disk
+        if (dirHandleRef.current && schemaData) {
+          const handleWithPerm = dirHandleRef.current as FileSystemDirectoryHandle & {
+            queryPermission?: (opts: { mode: 'readwrite' }) => Promise<PermissionState>;
+            requestPermission?: (opts: { mode: 'readwrite' }) => Promise<PermissionState>;
+          };
+          if (handleWithPerm.queryPermission && handleWithPerm.requestPermission) {
+            const perm = await handleWithPerm.queryPermission({ mode: 'readwrite' });
+            if (perm !== 'granted') {
+              const req = await handleWithPerm.requestPermission({ mode: 'readwrite' });
+              if (req !== 'granted') {
+                throw new Error('Write permission denied for the selected folder.');
+              }
             }
           }
+          let targetDir = dirHandleRef.current;
+          const segments = (schemaData.relPath || '.')
+            .split('/')
+            .filter((seg) => seg && seg !== '.');
+          for (const seg of segments) {
+            targetDir = await targetDir.getDirectoryHandle(seg, { create: true });
+          }
+          const fileHandle = await targetDir.getFileHandle(activeFileName, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(activeSaveHcl);
+          await writable.close();
+          const relDisplay = segments.length > 0 ? `${dirHandleRef.current.name}/${segments.join('/')}` : dirHandleRef.current.name;
+          setSaveStatus(`Saved ${activeFileName} directly to ${relDisplay}/${activeFileName}`);
+          return;
         }
-        let targetDir = dirHandleRef.current;
-        const segments = (schemaData.relPath || '.')
-          .split('/')
-          .filter((seg) => seg && seg !== '.');
-        for (const seg of segments) {
-          targetDir = await targetDir.getDirectoryHandle(seg, { create: true });
-        }
-        const fileHandle = await targetDir.getFileHandle(activeFileName, { create: true });
-        const writable = await fileHandle.createWritable();
-        await writable.write(activeSaveHcl);
-        await writable.close();
-        const relDisplay = segments.length > 0 ? `${dirHandleRef.current.name}/${segments.join('/')}` : dirHandleRef.current.name;
-        setSaveStatus(`Saved ${activeFileName} directly to ${relDisplay}/${activeFileName}`);
-        return;
-      }
 
-      const res = await fetch('/api/tfvars/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetPath: savePath, hcl: activeSaveHcl }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Save failed');
-      setSaveStatus(`Saved ${data.bytes} bytes to ${data.savedPath}`);
-    } catch (err) {
-      setSaveStatus(`Error: ${err instanceof Error ? err.message : 'Save failed'}`);
-    }
+        const res = await fetch('/api/tfvars/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetPath: savePath, hcl: activeSaveHcl }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Save failed');
+        setSaveStatus(`Saved ${data.bytes} bytes to ${data.savedPath}`);
+      } catch (err) {
+        setSaveStatus(`Error: ${err instanceof Error ? err.message : 'Save failed'}`);
+      }
+    });
   };
 
   const handleDownload = () => {
-    const blob = new Blob([activeSaveHcl], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = activeFileName;
-    a.click();
-    URL.revokeObjectURL(url);
+    requireAuth(`Sign in with Google to download ${activeFileName}.`, () => {
+      const blob = new Blob([activeSaveHcl], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = activeFileName;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
   };
 
   const handleCopy = async () => {
@@ -910,17 +924,24 @@ export default function App() {
     setSaveStatus('');
   };
 
-  if (authChecked && authConfig.enabled && !authUser) {
-    return (
-      <GoogleAuthGate
-        clientId={authConfig.clientId}
-        onAuthenticated={(user) => setAuthUser(user)}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 transition-colors">
+      <GoogleAuthModal
+        open={authModalOpen}
+        clientId={authConfig.clientId}
+        reason={authModalReason}
+        onClose={() => {
+          setAuthModalOpen(false);
+          pendingAuthActionRef.current = null;
+        }}
+        onAuthenticated={(user) => {
+          setAuthUser(user);
+          setAuthModalOpen(false);
+          const pending = pendingAuthActionRef.current;
+          pendingAuthActionRef.current = null;
+          if (pending) void pending();
+        }}
+      />
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -971,7 +992,7 @@ export default function App() {
               <span className="font-semibold text-zinc-900 dark:text-white">Sanjeev Singh</span>
             </a>
 
-            {authUser && (
+            {authUser ? (
               <UserSessionBadge
                 user={authUser}
                 onLogout={async () => {
@@ -979,7 +1000,19 @@ export default function App() {
                   setAuthUser(null);
                 }}
               />
-            )}
+            ) : authConfig.enabled ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthModalReason('Sign in with Google to save or download generated Terraform packages.');
+                  setAuthModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover-border-accent text-xs font-bold cursor-pointer shadow-2xs"
+              >
+                <LogIn className="w-3.5 h-3.5 text-red-500" />
+                <span>Sign in</span>
+              </button>
+            ) : null}
 
             {/* Theme Palette Switcher */}
             <div className="relative">
@@ -1056,14 +1089,14 @@ export default function App() {
       <nav aria-label="Platform sections" className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-sm">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
           {[
-            { id: 'studio', label: 'Terraform Studio (1.x)', icon: TerminalSquare },
-            { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { id: 'studio', label: 'Generate tfvars', icon: TerminalSquare },
+            { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
             { id: 'projects', label: 'Projects', icon: FolderGit2 },
             { id: 'designer', label: 'Visual Designer', icon: Network },
-            { id: 'patterns', label: 'Architecture Patterns', icon: Blocks },
-            { id: 'modules', label: 'Modules', icon: Package },
-            { id: 'code', label: 'Generated Code', icon: Code2 },
-            { id: 'settings', label: 'Settings', icon: Settings },
+            { id: 'patterns', label: 'Cloud Patterns', icon: Blocks },
+            { id: 'modules', label: 'Child Modules', icon: Package },
+            { id: 'code', label: 'Code & Export', icon: Code2 },
+            { id: 'settings', label: 'Preferences', icon: Settings },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -1185,6 +1218,7 @@ export default function App() {
             compiled={compiledResult}
             validation={v2Validation}
             onNavigate={(p) => navigateToSection(p as AppSection)}
+            requireAuth={requireAuth}
           />
         )}
 
@@ -1216,7 +1250,7 @@ export default function App() {
 
                 <h2 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.12]">
                   Stop Hand-Editing HCL.
-                  <span className="block mt-1 text-accent">
+                  <span className="block mt-1 text-brand-gradient">
                     Ship Production Terraform Faster.
                   </span>
                 </h2>

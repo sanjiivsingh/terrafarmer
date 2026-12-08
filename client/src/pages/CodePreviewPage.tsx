@@ -33,6 +33,7 @@ interface CodePreviewPageProps {
   compiled: CompileResult | null;
   validation: ValidationResult | null;
   onNavigate: (page: string) => void;
+  requireAuth: (reason: string, action: () => void | Promise<void>) => void;
 }
 
 interface TreeNode {
@@ -76,6 +77,7 @@ export const CodePreviewPage: React.FC<CodePreviewPageProps> = ({
   compiled,
   validation,
   onNavigate,
+  requireAuth,
 }) => {
   const fileList = compiled?.fileList || [];
   const [selectedFile, setSelectedFile] = useState<string>(fileList[0] || '');
@@ -189,14 +191,16 @@ export const CodePreviewPage: React.FC<CodePreviewPageProps> = ({
           <button
             type="button"
             disabled={downloading}
-            onClick={async () => {
-              setDownloading(true);
-              try {
-                await downloadProjectZip(project.id, project.name, compiled.ir);
-              } finally {
-                setDownloading(false);
-              }
-            }}
+            onClick={() =>
+              requireAuth('Sign in with Google to download the complete Terraform ZIP package.', async () => {
+                setDownloading(true);
+                try {
+                  await downloadProjectZip(project.id, project.name, compiled.ir);
+                } finally {
+                  setDownloading(false);
+                }
+              })
+            }
             className="btn-accent inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
           >
             <Download className="w-4 h-4" />
@@ -205,7 +209,11 @@ export const CodePreviewPage: React.FC<CodePreviewPageProps> = ({
 
           <button
             type="button"
-            onClick={() => setGhOpen((o) => !o)}
+            onClick={() =>
+              requireAuth('Sign in with Google to publish generated Terraform code to GitHub.', () => {
+                setGhOpen((o) => !o);
+              })
+            }
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-xs font-bold cursor-pointer"
           >
             <GitBranch className="w-4 h-4 text-accent" />

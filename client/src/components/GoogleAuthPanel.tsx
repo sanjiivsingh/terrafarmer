@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Lock, LogOut, ShieldCheck } from 'lucide-react';
+import { Lock, LogOut, ShieldCheck, X } from 'lucide-react';
 import { StudioLogo } from './ResourceIcon';
 
 export interface AuthUser {
@@ -9,22 +9,37 @@ export interface AuthUser {
   picture?: string;
 }
 
-interface GoogleAuthGateProps {
+interface GoogleAuthModalProps {
+  open: boolean;
   clientId: string;
+  reason?: string;
+  onClose: () => void;
   onAuthenticated: (user: AuthUser) => void;
 }
 
-export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ clientId, onAuthenticated }) => {
+export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
+  open,
+  clientId,
+  reason = 'Sign in with Google to download generated Terraform files or ZIP packages.',
+  onClose,
+  onAuthenticated,
+}) => {
   const btnRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!clientId || !btnRef.current) return;
+    if (!open || !clientId || !btnRef.current) return;
     const initGsi = () => {
-      const g = (window as unknown as { google?: { accounts?: { id?: {
-        initialize: (opts: { client_id: string; callback: (resp: { credential: string }) => void }) => void;
-        renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
-      } } } }).google;
+      const g = (window as unknown as {
+        google?: {
+          accounts?: {
+            id?: {
+              initialize: (opts: { client_id: string; callback: (resp: { credential: string }) => void }) => void;
+              renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+            };
+          };
+        };
+      }).google;
       if (!g?.accounts?.id || !btnRef.current) return false;
 
       g.accounts.id.initialize({
@@ -63,22 +78,31 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ clientId, onAuth
       }, 250);
       return () => clearInterval(timer);
     }
-  }, [clientId, onAuthenticated]);
+  }, [open, clientId, onAuthenticated]);
+
+  if (!open) return null;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-zinc-950 p-6">
-      <div className="max-w-md w-full rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 shadow-xl flex flex-col items-center text-center gap-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in">
+      <div className="relative max-w-md w-full rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 shadow-2xl flex flex-col items-center text-center gap-5">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close sign in dialog"
+          className="absolute top-4 right-4 p-1.5 rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
         <StudioLogo className="w-16 h-16 shadow-lg" />
         <div>
-          <div className="badge-accent inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
-            <Lock className="w-3.5 h-3.5" /> Protected Workspace
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <Lock className="w-3.5 h-3.5" /> Sign In Required for Export
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
-            Sign in to Terr<span className="text-accent">APS</span> 2.0
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5">
-            Authenticate with your Google account to access Visual Designer, Terraform Studio, FinOps, and GitHub publishing.
-          </p>
+          <h2 className="text-2xl font-black tracking-tight text-zinc-900 dark:text-white">
+            Continue to Terr<span className="text-red-500">APS</span>
+          </h2>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5">{reason}</p>
         </div>
 
         <div ref={btnRef} className="min-h-[44px] flex items-center justify-center" />
@@ -87,7 +111,7 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ clientId, onAuth
 
         <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 w-full flex items-center justify-center gap-2 text-xs text-zinc-400">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
-          <span>Secured with Google OAuth 2.0 &amp; signed HTTP-only session</span>
+          <span>Secured with Google OAuth 2.0 · Free for all builders</span>
         </div>
       </div>
     </div>

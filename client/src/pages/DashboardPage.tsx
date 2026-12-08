@@ -30,13 +30,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   return (
     <div className="flex flex-col gap-6">
       {/* Welcome Banner */}
-      <section className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-wrap items-center justify-between gap-6">
+      <section className="animate-fade-in rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-wrap items-center justify-between gap-6">
         <div className="max-w-2xl">
-          <div className="badge-accent inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-3">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
             TerrAPS 2.0 · Azure Infrastructure Platform
           </div>
           <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-900 dark:text-white">
-            Design Visually. Compile Deterministic Terraform.
+            Design Visually.{' '}
+            <span className="text-brand-gradient">Compile Deterministic Terraform.</span>
           </h2>
           <p className="text-base text-zinc-500 dark:text-zinc-400 mt-2.5 leading-relaxed">
             Build multi-environment Azure architectures on a drag-and-drop canvas, validate dependencies, preview modules, download ZIPs, or publish directly to GitHub.
@@ -56,7 +57,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             onClick={() => onNavigate('studio')}
             className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-sm font-semibold cursor-pointer"
           >
-            <TerminalSquare className="w-4 h-4 text-accent" /> Open Terraform Studio (1.x)
+            <TerminalSquare className="w-4 h-4 text-red-500" /> Generate tfvars
           </button>
         </div>
       </section>
