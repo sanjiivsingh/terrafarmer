@@ -1098,7 +1098,6 @@ export default function App() {
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
         {appSection === 'dashboard' && (
           <DashboardPage
-            projects={v2Projects}
             patterns={v2Patterns}
             onNavigate={(p) => navigateToSection(p)}
             onCreateBlankProject={async () => {
@@ -1108,12 +1107,6 @@ export default function App() {
               });
               setV2Projects((prev) => [created, ...prev]);
               setActiveProject(created);
-              setCompiledResult(null);
-              setCompileStale(true);
-              navigateToSection('builder');
-            }}
-            onOpenProject={(proj) => {
-              setActiveProject(proj);
               setCompiledResult(null);
               setCompileStale(true);
               navigateToSection('builder');

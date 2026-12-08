@@ -239,9 +239,20 @@ output "names" {
   },
 
   'virtual-machine': {
-    title: 'Azure Linux Virtual Machine Module (for_each)',
-    description: 'Creates one or more Linux VMs and NICs using `for_each = var.configs`.',
-    main: `resource "azurerm_network_interface" "this" {
+    title: 'Azure Linux Virtual Machine Bundle Module (for_each)',
+    description: 'Creates Linux VMs, NICs, optional Public IPs, Managed Identity, Boot Diagnostics, and CustomScript VM Extensions.',
+    main: `resource "azurerm_public_ip" "this" {
+  for_each = { for k, v in var.configs : k => v if try(v.attach_public_ip, false) }
+
+  name                = "\${each.value.name}-pip"
+  resource_group_name = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
+  location            = try(each.value.location, var.default_location)
+  allocation_method   = "Static"
+  sku                 = "Standard"
+  tags                = try(each.value.tags, var.common_tags)
+}
+
+resource "azurerm_network_interface" "this" {
   for_each = var.configs
 
   name                = "\${each.value.name}-nic"
@@ -253,6 +264,7 @@ output "names" {
     name                          = "internal"
     subnet_id                     = try(var.subnet_ids[each.value.subnet_key], each.value.subnet_id)
     private_ip_address_allocation = "Dynamic"
+    public_ip_address_id          = try(azurerm_public_ip.this[each.key].id, null)
   }
 }
 
@@ -284,6 +296,34 @@ resource "azurerm_linux_virtual_machine" "this" {
     sku       = "22_04-lts-gen2"
     version   = "latest"
   }
+
+  dynamic "identity" {
+    for_each = try(each.value.enable_system_identity, true) ? [1] : []
+    content {
+      type = "SystemAssigned"
+    }
+  }
+
+  dynamic "boot_diagnostics" {
+    for_each = try(each.value.enable_boot_diagnostics, true) ? [1] : []
+    content {}
+  }
+
+  tags = try(each.value.tags, var.common_tags)
+}
+
+resource "azurerm_virtual_machine_extension" "this" {
+  for_each = { for k, v in var.configs : k => v if try(v.install_vm_extension, false) }
+
+  name                 = "\${each.value.name}-ext"
+  virtual_machine_id   = azurerm_linux_virtual_machine.this[each.key].id
+  publisher            = "Microsoft.Azure.Extensions"
+  type                 = "CustomScript"
+  type_handler_version = "2.1"
+
+  settings = jsonencode({
+    commandToExecute = try(each.value.extension_command, "echo Bootstrapped by TerrAPS")
+  })
 
   tags = try(each.value.tags, var.common_tags)
 }
@@ -536,20 +576,70 @@ output "names" {
   },
 
   postgresql: {
-    title: 'Azure PostgreSQL Flexible Server Module (for_each)',
-    description: 'Creates one or more PostgreSQL Flexible Servers using `for_each = var.configs`.',
-    main: `resource "azurerm_postgresql_flexible_server" "this" {
+    title: 'Azure PostgreSQL Flexible Server Bundle Module (for_each)',
+    description: 'Creates PostgreSQL Flexible Servers with automatic Private DNS Zone + VNet Link (when private) or Firewall Rules (when public).',
+    main: `locals {
+  pg_firewall_entries = flatten([
+    for k, v in var.configs : [
+      for idx, ip in try(v.allowed_firewall_ips, []) : {
+        key        = "\${k}_fw_\${idx}"
+        server_key = k
+        ip         = ip
+      }
+    ] if try(v.public_network_access_enabled, false)
+  ])
+}
+
+resource "azurerm_private_dns_zone" "pg" {
+  for_each = {
+    for k, v in var.configs : k => v
+    if !try(v.public_network_access_enabled, false) && try(v.create_private_dns_zone, true)
+  }
+
+  name                = "\${each.value.name}.private.postgres.database.azure.com"
+  resource_group_name = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
+  tags                = try(each.value.tags, var.common_tags)
+}
+
+resource "azurerm_private_dns_zone_virtual_network_link" "pg" {
+  for_each = {
+    for k, v in var.configs : k => v
+    if !try(v.public_network_access_enabled, false) && try(v.create_private_dns_zone, true) && length(var.vnet_ids) > 0
+  }
+
+  name                  = "\${each.value.name}-vnet-link"
+  resource_group_name   = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
+  private_dns_zone_name = azurerm_private_dns_zone.pg[each.key].name
+  virtual_network_id    = values(var.vnet_ids)[0]
+  tags                  = try(each.value.tags, var.common_tags)
+}
+
+resource "azurerm_postgresql_flexible_server" "this" {
   for_each = var.configs
 
-  name                   = each.value.name
-  resource_group_name    = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
-  location               = try(each.value.location, var.default_location)
-  version                = try(each.value.pg_version, "16")
-  administrator_login    = try(each.value.administrator_login, "psqladmin")
-  administrator_password = var.administrator_password
-  storage_mb             = try(each.value.storage_mb, 32768)
-  sku_name               = try(each.value.sku_name, "B_Standard_B1ms")
-  tags                   = try(each.value.tags, var.common_tags)
+  name                          = each.value.name
+  resource_group_name           = try(var.resource_groups[each.value.resource_group_key], each.value.resource_group_name)
+  location                      = try(each.value.location, var.default_location)
+  version                       = try(each.value.pg_version, "16")
+  administrator_login           = try(each.value.administrator_login, "psqladmin")
+  administrator_password        = var.administrator_password
+  storage_mb                    = try(each.value.storage_mb, 32768)
+  sku_name                      = try(each.value.sku_name, "B_Standard_B1ms")
+  backup_retention_days         = try(each.value.backup_retention_days, 7)
+  public_network_access_enabled = try(each.value.public_network_access_enabled, false)
+  private_dns_zone_id           = try(azurerm_private_dns_zone.pg[each.key].id, null)
+  tags                          = try(each.value.tags, var.common_tags)
+
+  depends_on = [azurerm_private_dns_zone_virtual_network_link.pg]
+}
+
+resource "azurerm_postgresql_flexible_server_firewall_rule" "this" {
+  for_each = { for item in local.pg_firewall_entries : item.key => item }
+
+  name             = "allow-\${replace(each.value.ip, ".", "-")}"
+  server_id        = azurerm_postgresql_flexible_server.this[each.value.server_key].id
+  start_ip_address = each.value.ip
+  end_ip_address   = each.value.ip
 }
 `,
     variables: `variable "configs" {
@@ -562,6 +652,12 @@ variable "resource_groups" {
   type        = map(string)
   default     = {}
   description = "Map of Resource Group key => name."
+}
+
+variable "vnet_ids" {
+  type        = map(string)
+  default     = {}
+  description = "Map of VNet IDs for Private DNS Zone links."
 }
 
 variable "administrator_password" {

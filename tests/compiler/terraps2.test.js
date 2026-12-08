@@ -170,6 +170,41 @@ describe('TerrAPS 2.0 Compiler, Patterns & ZIP Packager', () => {
     assert.ok(res.files['terraform.tfvars'].includes('resource_group_key = "rg_core_1"'));
   });
 
+  it('generates supporting VM & PostgreSQL bundle resources (Public IP, Extension, Private DNS, Firewall)', async () => {
+    const design = {
+      project: { name: 'bundles-test', defaultLocation: 'centralindia', folderStructure: 'flat-root' },
+      components: [
+        { id: 'rg-1', catalogId: 'azure.resource-group', name: 'rg', properties: { name: 'rg-b', location: 'centralindia' } },
+        { id: 'vnet-1', catalogId: 'azure.virtual-network', name: 'vnet', properties: { name: 'vnet-b', address_space: ['10.0.0.0/16'] } },
+        { id: 'snet-1', catalogId: 'azure.subnet', name: 'snet', properties: { name: 'snet-b', address_prefixes: ['10.0.1.0/24'] } },
+        {
+          id: 'vm-1',
+          catalogId: 'azure.linux-vm',
+          name: 'vm1',
+          properties: { name: 'vm-b', attach_public_ip: true, install_vm_extension: true },
+        },
+        {
+          id: 'pg-1',
+          catalogId: 'azure.postgresql-flexible',
+          name: 'pg1',
+          properties: { name: 'pg-b', public_network_access_enabled: false, create_private_dns_zone: true },
+        },
+      ],
+      relationships: [
+        { id: 'r1', source: 'rg-1', target: 'vnet-1', type: 'containment' },
+        { id: 'r2', source: 'vnet-1', target: 'snet-1', type: 'containment' },
+        { id: 'r3', source: 'snet-1', target: 'vm-1', type: 'network' },
+      ],
+    };
+    const res = await compileProject({ design });
+    assert.equal(res.success, true);
+    assert.ok(res.files['modules/virtual-machine/main.tf'].includes('azurerm_public_ip'));
+    assert.ok(res.files['modules/virtual-machine/main.tf'].includes('azurerm_virtual_machine_extension'));
+    assert.ok(res.files['modules/postgresql/main.tf'].includes('azurerm_private_dns_zone'));
+    assert.ok(res.files['modules/postgresql/main.tf'].includes('azurerm_postgresql_flexible_server_firewall_rule'));
+    assert.ok(res.files['main.tf'].includes('vnet_ids'));
+  });
+
   it('rejects path traversal in ZIP packager', async () => {
     await assert.rejects(
       () => packageProjectZip('bad', { '../../etc/passwd': 'nope' }),

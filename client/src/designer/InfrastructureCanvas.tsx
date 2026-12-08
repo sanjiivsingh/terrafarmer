@@ -47,8 +47,8 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
   onChangeDesign,
   onDropCatalogItem,
 }) => {
-  const { screenToFlowPosition } = useReactFlow();
-  const [interactionMode, setInteractionMode] = useState<'select' | 'pan'>('select');
+  const { screenToFlowPosition, fitView } = useReactFlow();
+  const [interactionMode, setInteractionMode] = useState<'pan' | 'select'>('pan');
   const catalogMap = useMemo(() => new Map(catalog.map((c) => [c.id, c])), [catalog]);
 
   const errorByComponent = useMemo(() => {
@@ -312,8 +312,19 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
           className="!bg-white dark:!bg-zinc-900 !border !border-zinc-200 dark:!border-zinc-800 !rounded-xl !shadow-sm"
         />
 
-        {/* Floating Canvas Interaction Mode + Delete Selected Controls */}
+        {/* Floating Canvas Interaction Mode + Auto-Layout + Delete Selected */}
         <Panel position="top-left" className="flex items-center gap-1.5 bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-800 rounded-xl p-1 shadow-sm backdrop-blur-sm">
+          <button
+            type="button"
+            onClick={() => setInteractionMode('pan')}
+            title="Drag canvas left/right/up/down to scroll & pan"
+            aria-label="Pan Mode"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+              interactionMode === 'pan' ? 'btn-accent' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Hand className="w-3.5 h-3.5" /> Pan
+          </button>
           <button
             type="button"
             onClick={() => setInteractionMode('select')}
@@ -327,14 +338,43 @@ const CanvasInner: React.FC<InfrastructureCanvasProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setInteractionMode('pan')}
-            title="Drag to Pan Canvas"
-            aria-label="Pan Mode"
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-              interactionMode === 'pan' ? 'btn-accent' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-            }`}
+            onClick={() => {
+              // Arrange nodes cleanly in a vertical hierarchy
+              const cols = 2;
+              const nextComps = design.components.map((c, idx) => ({
+                ...c,
+                position: {
+                  x: 80 + (idx % cols) * 290,
+                  y: 60 + Math.floor(idx / cols) * 165,
+                },
+              }));
+              onChangeDesign({ ...design, components: nextComps }, true);
+              setTimeout(() => fitView({ padding: 0.2 }), 50);
+            }}
+            title="Arrange diagram vertically"
+            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
           >
-            <Hand className="w-3.5 h-3.5" /> Pan
+            ↓ Vertical
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              // Arrange nodes cleanly horizontally
+              const rows = 2;
+              const nextComps = design.components.map((c, idx) => ({
+                ...c,
+                position: {
+                  x: 60 + Math.floor(idx / rows) * 280,
+                  y: 70 + (idx % rows) * 165,
+                },
+              }));
+              onChangeDesign({ ...design, components: nextComps }, true);
+              setTimeout(() => fitView({ padding: 0.2 }), 50);
+            }}
+            title="Arrange diagram horizontally"
+            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+          >
+            → Horizontal
           </button>
 
           {selectedCount > 0 && (

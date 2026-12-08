@@ -29,7 +29,15 @@ export const AzureNode: React.FC<NodeProps> = ({ data, selected }) => {
           : 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600'
       }`}
     >
+      {/* 4-sided connectors so diagrams work vertically & horizontally */}
       <Handle
+        id="top"
+        type="target"
+        position={Position.Top}
+        className="!w-2.5 !h-2.5 !bg-zinc-400 dark:!bg-zinc-500 !border-2 !border-white dark:!border-zinc-900"
+      />
+      <Handle
+        id="left"
         type="target"
         position={Position.Left}
         className="!w-2.5 !h-2.5 !bg-zinc-400 dark:!bg-zinc-500 !border-2 !border-white dark:!border-zinc-900"
@@ -93,8 +101,15 @@ export const AzureNode: React.FC<NodeProps> = ({ data, selected }) => {
       </div>
 
       <Handle
+        id="right"
         type="source"
         position={Position.Right}
+        className="!w-2.5 !h-2.5 !bg-[var(--accent)] !border-2 !border-white dark:!border-zinc-900"
+      />
+      <Handle
+        id="bottom"
+        type="source"
+        position={Position.Bottom}
         className="!w-2.5 !h-2.5 !bg-[var(--accent)] !border-2 !border-white dark:!border-zinc-900"
       />
     </div>

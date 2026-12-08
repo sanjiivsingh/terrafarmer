@@ -163,6 +163,13 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
         cfg.size = merged.size || 'Standard_B2s';
         cfg.admin_username = merged.admin_username || 'azureuser';
         cfg.os_disk_type = merged.os_disk_type || 'Standard_LRS';
+        cfg.attach_public_ip = Boolean(merged.attach_public_ip);
+        cfg.enable_system_identity = merged.enable_system_identity !== false;
+        cfg.enable_boot_diagnostics = merged.enable_boot_diagnostics !== false;
+        cfg.install_vm_extension = Boolean(merged.install_vm_extension);
+        if (cfg.install_vm_extension) {
+          cfg.extension_command = merged.extension_command || 'echo "Bootstrapped by TerrAPS"';
+        }
         break;
       }
       case 'azure.vm-scale-set': {
@@ -188,6 +195,10 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
         cfg.storage_mb = Number(merged.storage_mb || 32768);
         cfg.pg_version = String(merged.pg_version || '16');
         cfg.administrator_login = merged.administrator_login || 'psqladmin';
+        cfg.public_network_access_enabled = Boolean(merged.public_network_access_enabled);
+        cfg.create_private_dns_zone = merged.create_private_dns_zone !== false;
+        cfg.allowed_firewall_ips = Array.isArray(merged.allowed_firewall_ips) ? merged.allowed_firewall_ips : [];
+        cfg.backup_retention_days = Number(merged.backup_retention_days || 7);
         break;
       case 'azure.sql-database':
         cfg.sku_name = merged.sku_name || 'Basic';
@@ -278,6 +289,9 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
       tfvarsMap.vm_ssh_public_key = 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC_REPLACE_WITH_YOUR_PUBLIC_KEY';
     }
     if (moduleId === 'postgresql') {
+      if (hasNetworking) {
+        args.push(`  vnet_ids               = module.${modBlockName('networking')}.vnet_ids`);
+      }
       args.push('  administrator_password = var.postgresql_admin_password');
       rootVars.postgresql_admin_password = {
         type: 'string',
