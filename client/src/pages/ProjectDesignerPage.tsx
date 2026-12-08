@@ -4,6 +4,7 @@ import {
   Code2,
   Database,
   DollarSign,
+  Network,
   Play,
   Plus,
   Redo2,
@@ -11,12 +12,16 @@ import {
   ShieldCheck,
   Trash2,
   Undo2,
+  X,
   XCircle,
 } from 'lucide-react';
 import { BackendStrategyForm } from '../components/BackendStrategyForm';
+import { CodePreviewPage } from './CodePreviewPage';
 import type {
   ArchitectureFinops,
+  ArchitecturePattern,
   CatalogComponent,
+  CompileResult,
   IrComponent,
   IrDesign,
   TerrapsProject,
@@ -28,24 +33,43 @@ import { PropertiesPanel } from '../designer/PropertiesPanel';
 
 interface ProjectDesignerPageProps {
   project: TerrapsProject | null;
+  projects: TerrapsProject[];
+  patterns: ArchitecturePattern[];
   catalog: CatalogComponent[];
   dark?: boolean;
+  compiled: CompileResult | null;
+  onSelectProject: (proj: TerrapsProject) => void;
+  onCreateProject: (payload: {
+    name: string;
+    description: string;
+    terraformVersion: string;
+    defaultLocation: string;
+    backendStrategy: string;
+    backendConfig: Record<string, string>;
+    folderStructure: 'multi-env' | 'flat-root';
+    patternId?: string;
+  }) => Promise<void>;
   onSaveDesign: (projectId: string, design: IrDesign) => Promise<void>;
   onValidate: (projectId: string, design: IrDesign) => Promise<ValidationResult>;
-  onCompileAndPreview: (projectId: string, design: IrDesign) => Promise<void>;
+  onCompileAndPreview: (projectId: string, design: IrDesign) => Promise<CompileResult>;
   onEstimateFinops: (projectId: string, design: IrDesign) => Promise<ArchitectureFinops>;
-  onNavigate: (page: string) => void;
+  requireAuth: (reason: string, action: () => void | Promise<void>) => void;
 }
 
 export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
   project,
+  projects,
+  patterns,
   catalog,
   dark = false,
+  compiled,
+  onSelectProject,
+  onCreateProject,
   onSaveDesign,
   onValidate,
   onCompileAndPreview,
   onEstimateFinops,
-  onNavigate,
+  requireAuth,
 }) => {
   const [design, setDesign] = useState<IrDesign | null>(project?.design || null);
   const [history, setHistory] = useState<IrDesign[]>([]);
@@ -58,6 +82,13 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
   const [statusMsg, setStatusMsg] = useState('');
   const [newEnvInput, setNewEnvInput] = useState('');
   const [showBackendPanel, setShowBackendPanel] = useState(false);
+  const [builderView, setBuilderView] = useState<'canvas' | 'code'>('canvas');
+  const [newModalOpen, setNewModalOpen] = useState(false);
+  const [newProjName, setNewProjName] = useState('azure-platform');
+  const [newProjLoc, setNewProjLoc] = useState('centralindia');
+  const [newProjLayout, setNewProjLayout] = useState<'multi-env' | 'flat-root'>('multi-env');
+  const [newProjBackend, setNewProjBackend] = useState('azurerm');
+  const [newProjPattern, setNewProjPattern] = useState('');
 
   useEffect(() => {
     setDesign(project?.design || null);
@@ -81,14 +112,31 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
 
   if (!project || !design) {
     return (
-      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-10 text-center flex flex-col items-center gap-3">
-        <p className="text-sm font-semibold">No project selected for Visual Designer.</p>
+      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-10 text-center flex flex-col items-center gap-4">
+        <Network className="w-10 h-10 text-accent" />
+        <p className="text-base font-bold">No Visual Project Selected</p>
         <button
           type="button"
-          onClick={() => onNavigate('projects')}
-          className="btn-accent px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+          onClick={() =>
+            onCreateProject({
+              name: 'azure-platform',
+              description: 'Azure Terraform infrastructure',
+              terraformVersion: '>= 1.5.0',
+              defaultLocation: 'centralindia',
+              backendStrategy: 'azurerm',
+              backendConfig: {
+                resource_group_name: 'rg-terraform-state',
+                storage_account_name: 'stterraformstate',
+                container_name: 'tfstate',
+                key: '{env}.terraform.tfstate',
+                use_azuread_auth: 'true',
+              },
+              folderStructure: 'multi-env',
+            })
+          }
+          className="btn-accent px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
         >
-          Create or Open a Project
+          + Create New Azure Project
         </button>
       </div>
     );
@@ -164,12 +212,61 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
     <div className="flex flex-col gap-4">
       {/* Designer Toolbar */}
       <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <div className="text-sm font-bold">{project.name}</div>
-            <div className="text-[11px] font-mono text-zinc-400">
-              {design.components.length} components · {design.relationships.length} links
-            </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Project Switcher + New */}
+          <select
+            value={project.id}
+            onChange={(e) => {
+              const found = projects.find((p) => p.id === e.target.value);
+              if (found) onSelectProject(found);
+            }}
+            aria-label="Active Project"
+            className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-sm font-bold"
+          >
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setNewModalOpen(true)}
+            title="Create new project"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-accent" /> New
+          </button>
+
+          {/* Canvas <-> Code & Export Mode Toggle */}
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setBuilderView('canvas')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                builderView === 'canvas' ? 'btn-accent shadow-2xs' : 'text-zinc-600 dark:text-zinc-400'
+              }`}
+            >
+              <Network className="w-3.5 h-3.5" /> Canvas
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setBuilderView('code');
+                setBusy('compile');
+                try {
+                  await onSaveDesign(project.id, design);
+                  await onCompileAndPreview(project.id, design);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                builderView === 'code' ? 'btn-accent shadow-2xs' : 'text-zinc-600 dark:text-zinc-400'
+              }`}
+            >
+              <Code2 className="w-3.5 h-3.5" /> Code &amp; Export
+            </button>
           </div>
 
           {/* Environment Tabs + Add Custom Env */}
@@ -350,6 +447,7 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
               try {
                 await onSaveDesign(project.id, design);
                 await onCompileAndPreview(project.id, design);
+                setBuilderView('code');
               } catch (e) {
                 setStatusMsg(`Error: ${e instanceof Error ? e.message : 'Compile failed'}`);
               } finally {
@@ -359,7 +457,7 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
             className="btn-accent inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>{busy === 'compile' ? 'Compiling...' : 'Generate Terraform'}</span>
+            <span>{busy === 'compile' ? 'Compiling...' : 'Generate & View Code'}</span>
           </button>
         </div>
       </div>
@@ -430,7 +528,104 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
         </div>
       )}
 
-      {/* 3-Panel Visual Designer */}
+      {newModalOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="max-w-md w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">New Azure Project</h3>
+              <button type="button" onClick={() => setNewModalOpen(false)} className="p-1 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={newProjName}
+              onChange={(e) => setNewProjName(e.target.value)}
+              placeholder="Project name"
+              className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm font-mono"
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <select
+                value={newProjLoc}
+                onChange={(e) => setNewProjLoc(e.target.value)}
+                className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm font-mono"
+              >
+                <option value="centralindia">centralindia</option>
+                <option value="eastus">eastus</option>
+                <option value="westeurope">westeurope</option>
+              </select>
+              <select
+                value={newProjLayout}
+                onChange={(e) => setNewProjLayout(e.target.value as 'multi-env' | 'flat-root')}
+                className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm"
+              >
+                <option value="multi-env">Multi-Env</option>
+                <option value="flat-root">Single Root</option>
+              </select>
+            </div>
+            <select
+              value={newProjBackend}
+              onChange={(e) => setNewProjBackend(e.target.value)}
+              className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm font-mono"
+            >
+              <option value="azurerm">Backend: azurerm</option>
+              <option value="local">Backend: local</option>
+            </select>
+            <select
+              value={newProjPattern}
+              onChange={(e) => setNewProjPattern(e.target.value)}
+              className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm"
+            >
+              <option value="">Blank Canvas</option>
+              {patterns.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Pattern: {p.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={async () => {
+                await onCreateProject({
+                  name: newProjName || 'azure-platform',
+                  description: 'Azure Terraform project',
+                  terraformVersion: '>= 1.5.0',
+                  defaultLocation: newProjLoc,
+                  backendStrategy: newProjBackend,
+                  backendConfig:
+                    newProjBackend === 'local'
+                      ? { path: 'terraform.tfstate' }
+                      : {
+                          resource_group_name: 'rg-terraform-state',
+                          storage_account_name: 'stterraformstate',
+                          container_name: 'tfstate',
+                          key: '{env}.terraform.tfstate',
+                          use_azuread_auth: 'true',
+                        },
+                  folderStructure: newProjLayout,
+                  patternId: newProjPattern || undefined,
+                });
+                setNewModalOpen(false);
+                setBuilderView('canvas');
+              }}
+              className="btn-accent py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+            >
+              Create Project
+            </button>
+          </div>
+        </div>
+      )}
+
+      {builderView === 'code' ? (
+        <CodePreviewPage
+          project={project}
+          compiled={compiled}
+          validation={validation}
+          onNavigate={() => setBuilderView('canvas')}
+          requireAuth={requireAuth}
+        />
+      ) : (
+      /* 3-Panel Visual Designer */
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-3">
           <ComponentCatalog catalog={catalog} onAddComponent={(item) => addCatalogItem(item)} />
@@ -465,12 +660,64 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
                 components: design.components.map((c) => (c.id === id ? { ...c, name: nextName } : c)),
               })
             }
-            onUpdateProperties={(id, nextProps) =>
+            onUpdateProperties={(id, nextProps) => {
+              const target = design.components.find((c) => c.id === id);
+              const requestedInstances =
+                target && target.catalogId !== 'azure.vm-scale-set' && Number(nextProps.instances) > 1
+                  ? Math.min(10, Math.floor(Number(nextProps.instances)))
+                  : 1;
+
+              if (target && requestedInstances > 1) {
+                // Spawn separate actual diagram nodes on the canvas for each instance!
+                const baseName = String(nextProps.name || target.name).replace(/[-_]?\d+$/, '');
+                const baseLogical = target.name.replace(/[_-]?\d+$/, '');
+                const updatedFirst: IrComponent = {
+                  ...target,
+                  properties: { ...nextProps, instances: 1, name: `${baseName}-01` },
+                };
+                const extraNodes: IrComponent[] = [];
+                const extraRels = [];
+                const incomingRels = design.relationships.filter((r) => r.target === id);
+
+                for (let idx = 2; idx <= requestedInstances; idx++) {
+                  const pad = String(idx).padStart(2, '0');
+                  const newId = `${target.id}-${idx}-${Date.now().toString(36).slice(-3)}`;
+                  extraNodes.push({
+                    id: newId,
+                    catalogId: target.catalogId,
+                    name: `${baseLogical}_${idx}`,
+                    properties: { ...nextProps, instances: 1, name: `${baseName}-${pad}` },
+                    position: {
+                      x: (target.position?.x || 100) + (idx - 1) * 40,
+                      y: (target.position?.y || 100) + (idx - 1) * 130,
+                    },
+                  });
+                  for (const rel of incomingRels) {
+                    extraRels.push({
+                      id: `rel-${newId}-${rel.source}`,
+                      source: rel.source,
+                      target: newId,
+                      type: rel.type,
+                    });
+                  }
+                }
+
+                updateDesign({
+                  ...design,
+                  components: [
+                    ...design.components.map((c) => (c.id === id ? updatedFirst : c)),
+                    ...extraNodes,
+                  ],
+                  relationships: [...design.relationships, ...extraRels],
+                });
+                return;
+              }
+
               updateDesign({
                 ...design,
                 components: design.components.map((c) => (c.id === id ? { ...c, properties: nextProps } : c)),
-              })
-            }
+              });
+            }}
             onUpdateEnvOverrides={(id, env, nextOverrides) => {
               const envCfg = design.environments?.[env] || { enabled: true, location: design.project.defaultLocation, overrides: {} };
               updateDesign({
@@ -510,6 +757,7 @@ export const ProjectDesignerPage: React.FC<ProjectDesignerPageProps> = ({
           />
         </div>
       </div>
+      )}
     </div>
   );
 };

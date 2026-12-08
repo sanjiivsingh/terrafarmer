@@ -31,16 +31,11 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
   };
   const moduleSourcePrefix = flatRoot ? './modules' : '../../modules';
 
-  // Build map of componentId -> config key in its module's `configs` map
-  const configKeyByCompId = new Map();
-  for (const mod of resolved.moduleInstances) {
-    configKeyByCompId.set(mod.componentId, sanitizeTfIdentifier(mod.name, mod.componentId));
-  }
+  // First pass: determine exact entry keys for every component (so references never point to a missing key)
+  const firstKeyByCompId = new Map();
+  const expandedInstances = [];
 
-  // Group instances by moduleId and expand `instances > 1`
-  const grouped = new Map();
   for (const mod of resolved.moduleInstances) {
-    if (!grouped.has(mod.moduleId)) grouped.set(mod.moduleId, []);
     const overrides = envConfig.overrides?.[mod.componentId] || {};
     const merged = { ...mod.properties, ...overrides };
     const count =
@@ -48,120 +43,165 @@ export function generateEnvironmentFiles({ ir, resolved, envName, flatRoot = fal
         ? Math.min(20, Math.floor(Number(merged.instances)))
         : 1;
 
+    const baseKey = sanitizeTfIdentifier(mod.name, mod.componentId);
     for (let i = 1; i <= count; i++) {
       const suffix = count > 1 ? `_${i}` : '';
-      const nameSuffix = count > 1 ? `-${i}` : '';
-      const baseKey = sanitizeTfIdentifier(mod.name, mod.componentId);
       const entryKey = `${baseKey}${suffix}`;
-      const location = merged.location || envConfig.location || ir.project.defaultLocation || 'centralindia';
-
-      const cfg = {};
-      if (mod.catalogId === 'azure.virtual-network') cfg.resource_kind = 'vnet';
-      if (mod.catalogId === 'azure.subnet') cfg.resource_kind = 'subnet';
-      if (mod.catalogId === 'azure.public-ip') cfg.resource_kind = 'public_ip';
-      if (mod.catalogId === 'azure.load-balancer') cfg.resource_kind = 'load_balancer';
-      if (mod.catalogId === 'azure.private-endpoint') cfg.resource_kind = 'private_endpoint';
-      if (mod.catalogId === 'azure.private-dns-zone') cfg.resource_kind = 'private_dns_zone';
-
-      if (mod.catalogId === 'azure.sql-database') {
-        cfg.server_name = `${applyEnvNaming(merged.server_name || mod.name, envName)}${nameSuffix}`;
-        cfg.database_name = merged.database_name || 'appdb';
-      } else {
-        cfg.name = `${applyEnvNaming(merged.name || mod.name, envName)}${nameSuffix}`;
-      }
-
-      if (mod.catalogId !== 'azure.subnet' && mod.catalogId !== 'azure.private-dns-zone') {
-        cfg.location = location;
-      }
-
-      // Link exact connected parent Resource Group key if RG module exists in design
-      if (mod.catalogId !== 'azure.resource-group') {
-        if (mod.refs.resource_group_key) {
-          cfg.resource_group_key = mod.refs.resource_group_key;
-        } else {
-          cfg.resource_group_name = `rg-${envName}`;
-        }
-      }
-
-      switch (mod.catalogId) {
-        case 'azure.virtual-network':
-          cfg.address_space = merged.address_space || ['10.0.0.0/16'];
-          if (Array.isArray(merged.dns_servers) && merged.dns_servers.length > 0) {
-            cfg.dns_servers = merged.dns_servers;
-          }
-          break;
-        case 'azure.subnet': {
-          if (mod.refs.vnet_key) cfg.vnet_key = mod.refs.vnet_key;
-          cfg.address_prefixes = merged.address_prefixes || ['10.0.1.0/24'];
-          if (mod.refs.nsg_key) cfg.nsg_key = mod.refs.nsg_key;
-          break;
-        }
-        case 'azure.network-security-group':
-          cfg.allow_https_inbound = merged.allow_https_inbound !== false;
-          cfg.allow_ssh_inbound = Boolean(merged.allow_ssh_inbound);
-          cfg.source_address_prefix = merged.source_address_prefix || '10.0.0.0/16';
-          break;
-        case 'azure.public-ip':
-          cfg.allocation_method = merged.allocation_method || 'Static';
-          cfg.sku = merged.sku || 'Standard';
-          break;
-        case 'azure.load-balancer':
-          cfg.sku = merged.sku || 'Standard';
-          break;
-        case 'azure.app-service':
-          cfg.sku_name = merged.sku_name || 'B1';
-          cfg.https_only = merged.https_only !== false;
-          break;
-        case 'azure.private-endpoint': {
-          if (mod.refs.subnet_key) cfg.subnet_key = mod.refs.subnet_key;
-          if (mod.refs.target_key) cfg.target_key = mod.refs.target_key;
-          cfg.subresource_name = merged.subresource_name || 'vault';
-          break;
-        }
-        case 'azure.linux-vm': {
-          if (mod.refs.subnet_key) cfg.subnet_key = mod.refs.subnet_key;
-          cfg.size = merged.size || 'Standard_B2s';
-          cfg.admin_username = merged.admin_username || 'azureuser';
-          cfg.os_disk_type = merged.os_disk_type || 'Standard_LRS';
-          break;
-        }
-        case 'azure.vm-scale-set': {
-          if (mod.refs.subnet_key) cfg.subnet_key = mod.refs.subnet_key;
-          cfg.sku = merged.sku || 'Standard_B2s';
-          cfg.instances = Number(merged.instances || 2);
-          cfg.admin_username = merged.admin_username || 'azureuser';
-          break;
-        }
-        case 'azure.storage-account':
-          cfg.account_tier = merged.account_tier || 'Standard';
-          cfg.account_replication_type = merged.account_replication_type || 'LRS';
-          cfg.container_name = merged.container_name || 'assets';
-          break;
-        case 'azure.key-vault':
-          cfg.sku_name = merged.sku_name || 'standard';
-          cfg.enable_rbac_authorization = merged.enable_rbac_authorization !== false;
-          cfg.purge_protection_enabled = merged.purge_protection_enabled !== false;
-          break;
-        case 'azure.postgresql-flexible':
-          cfg.sku_name = merged.sku_name || 'B_Standard_B1ms';
-          cfg.storage_mb = Number(merged.storage_mb || 32768);
-          cfg.pg_version = String(merged.pg_version || '16');
-          cfg.administrator_login = merged.administrator_login || 'psqladmin';
-          break;
-        case 'azure.sql-database':
-          cfg.sku_name = merged.sku_name || 'Basic';
-          cfg.administrator_login = merged.administrator_login || 'sqladminuser';
-          break;
-        case 'azure.log-analytics':
-          cfg.sku = merged.sku || 'PerGB2018';
-          cfg.retention_in_days = Number(merged.retention_in_days || 30);
-          break;
-        default:
-          break;
-      }
-
-      grouped.get(mod.moduleId).push({ entryKey, cfg, mod });
+      if (i === 1) firstKeyByCompId.set(mod.componentId, entryKey);
+      expandedInstances.push({ mod, merged, count, i, entryKey });
     }
+  }
+
+  const findTargetKey = (preferredModKey, fallbackCatalogId) => {
+    if (preferredModKey) {
+      const targetMod = resolved.moduleInstances.find((m) => m.moduleKey === preferredModKey);
+      if (targetMod && firstKeyByCompId.has(targetMod.componentId)) {
+        return firstKeyByCompId.get(targetMod.componentId);
+      }
+    }
+    if (fallbackCatalogId) {
+      const fallbackMod = resolved.moduleInstances.find((m) => m.catalogId === fallbackCatalogId);
+      if (fallbackMod && firstKeyByCompId.has(fallbackMod.componentId)) {
+        return firstKeyByCompId.get(fallbackMod.componentId);
+      }
+    }
+    return null;
+  };
+
+  const resolveKeyByBase = (keyHint, fallbackCatalogId) => {
+    if (keyHint) {
+      const match = resolved.moduleInstances.find(
+        (m) => sanitizeTfIdentifier(m.name, m.componentId) === keyHint
+      );
+      if (match && firstKeyByCompId.has(match.componentId)) {
+        return firstKeyByCompId.get(match.componentId);
+      }
+    }
+    return findTargetKey(null, fallbackCatalogId);
+  };
+
+  // Group expanded instances by moduleId
+  const grouped = new Map();
+  for (const { mod, merged, count, i, entryKey } of expandedInstances) {
+    if (!grouped.has(mod.moduleId)) grouped.set(mod.moduleId, []);
+    const nameSuffix = count > 1 ? `-${i}` : '';
+    const location = merged.location || envConfig.location || ir.project.defaultLocation || 'centralindia';
+
+    const cfg = {};
+    if (mod.catalogId === 'azure.virtual-network') cfg.resource_kind = 'vnet';
+    if (mod.catalogId === 'azure.subnet') cfg.resource_kind = 'subnet';
+    if (mod.catalogId === 'azure.public-ip') cfg.resource_kind = 'public_ip';
+    if (mod.catalogId === 'azure.load-balancer') cfg.resource_kind = 'load_balancer';
+    if (mod.catalogId === 'azure.private-endpoint') cfg.resource_kind = 'private_endpoint';
+    if (mod.catalogId === 'azure.private-dns-zone') cfg.resource_kind = 'private_dns_zone';
+
+    if (mod.catalogId === 'azure.sql-database') {
+      cfg.server_name = `${applyEnvNaming(merged.server_name || mod.name, envName)}${nameSuffix}`;
+      cfg.database_name = merged.database_name || 'appdb';
+    } else {
+      cfg.name = `${applyEnvNaming(merged.name || mod.name, envName)}${nameSuffix}`;
+    }
+
+    if (mod.catalogId !== 'azure.subnet' && mod.catalogId !== 'azure.private-dns-zone') {
+      cfg.location = location;
+    }
+
+    // Link exact connected parent Resource Group key (guaranteed to exist in resource_group_configs)
+    if (mod.catalogId !== 'azure.resource-group') {
+      const rgKey = resolveKeyByBase(mod.refs.resource_group_key, 'azure.resource-group');
+      if (rgKey) {
+        cfg.resource_group_key = rgKey;
+      } else {
+        cfg.resource_group_name = `rg-${envName}`;
+      }
+    }
+
+    switch (mod.catalogId) {
+      case 'azure.virtual-network':
+        cfg.address_space = merged.address_space || ['10.0.0.0/16'];
+        if (Array.isArray(merged.dns_servers) && merged.dns_servers.length > 0) {
+          cfg.dns_servers = merged.dns_servers;
+        }
+        break;
+      case 'azure.subnet': {
+        const vnetKey = resolveKeyByBase(mod.refs.vnet_key, 'azure.virtual-network');
+        if (vnetKey) cfg.vnet_key = vnetKey;
+        cfg.address_prefixes = merged.address_prefixes || ['10.0.1.0/24'];
+        const nsgKey = resolveKeyByBase(mod.refs.nsg_key, null);
+        if (nsgKey) cfg.nsg_key = nsgKey;
+        break;
+      }
+      case 'azure.network-security-group':
+        cfg.allow_https_inbound = merged.allow_https_inbound !== false;
+        cfg.allow_ssh_inbound = Boolean(merged.allow_ssh_inbound);
+        cfg.source_address_prefix = merged.source_address_prefix || '10.0.0.0/16';
+        break;
+      case 'azure.public-ip':
+        cfg.allocation_method = merged.allocation_method || 'Static';
+        cfg.sku = merged.sku || 'Standard';
+        break;
+      case 'azure.load-balancer':
+        cfg.sku = merged.sku || 'Standard';
+        break;
+      case 'azure.app-service':
+        cfg.sku_name = merged.sku_name || 'B1';
+        cfg.https_only = merged.https_only !== false;
+        break;
+      case 'azure.private-endpoint': {
+        const snetKey = resolveKeyByBase(mod.refs.subnet_key, 'azure.subnet');
+        if (snetKey) cfg.subnet_key = snetKey;
+        if (mod.refs.target_key) {
+          const tKey = resolveKeyByBase(mod.refs.target_key, null);
+          if (tKey) cfg.target_key = tKey;
+        }
+        cfg.subresource_name = merged.subresource_name || 'vault';
+        break;
+      }
+      case 'azure.linux-vm': {
+        const snetKey = resolveKeyByBase(mod.refs.subnet_key, 'azure.subnet');
+        if (snetKey) cfg.subnet_key = snetKey;
+        cfg.size = merged.size || 'Standard_B2s';
+        cfg.admin_username = merged.admin_username || 'azureuser';
+        cfg.os_disk_type = merged.os_disk_type || 'Standard_LRS';
+        break;
+      }
+      case 'azure.vm-scale-set': {
+        const snetKey = resolveKeyByBase(mod.refs.subnet_key, 'azure.subnet');
+        if (snetKey) cfg.subnet_key = snetKey;
+        cfg.sku = merged.sku || 'Standard_B2s';
+        cfg.instances = Number(merged.instances || 2);
+        cfg.admin_username = merged.admin_username || 'azureuser';
+        break;
+      }
+      case 'azure.storage-account':
+        cfg.account_tier = merged.account_tier || 'Standard';
+        cfg.account_replication_type = merged.account_replication_type || 'LRS';
+        cfg.container_name = merged.container_name || 'assets';
+        break;
+      case 'azure.key-vault':
+        cfg.sku_name = merged.sku_name || 'standard';
+        cfg.enable_rbac_authorization = merged.enable_rbac_authorization !== false;
+        cfg.purge_protection_enabled = merged.purge_protection_enabled !== false;
+        break;
+      case 'azure.postgresql-flexible':
+        cfg.sku_name = merged.sku_name || 'B_Standard_B1ms';
+        cfg.storage_mb = Number(merged.storage_mb || 32768);
+        cfg.pg_version = String(merged.pg_version || '16');
+        cfg.administrator_login = merged.administrator_login || 'psqladmin';
+        break;
+      case 'azure.sql-database':
+        cfg.sku_name = merged.sku_name || 'Basic';
+        cfg.administrator_login = merged.administrator_login || 'sqladminuser';
+        break;
+      case 'azure.log-analytics':
+        cfg.sku = merged.sku || 'PerGB2018';
+        cfg.retention_in_days = Number(merged.retention_in_days || 30);
+        break;
+      default:
+        break;
+    }
+
+    grouped.get(mod.moduleId).push({ entryKey, cfg, mod });
   }
 
   const hasRg = grouped.has('resource-group');

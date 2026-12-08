@@ -67,16 +67,11 @@ import {
   validateProject as validateV2Project,
 } from './services/v2Api';
 import { DashboardPage } from './pages/DashboardPage';
-import { ProjectsPage } from './pages/ProjectsPage';
 import { ProjectDesignerPage } from './pages/ProjectDesignerPage';
-import { ArchitectureLibraryPage } from './pages/ArchitectureLibraryPage';
-import { ModulesCatalogPage } from './pages/ModulesCatalogPage';
-import { CodePreviewPage } from './pages/CodePreviewPage';
-import { SettingsPage } from './pages/SettingsPage';
 
 type StudioTab = 'tfvars' | 'backend' | 'providers';
 type ThemeId = 'emerald' | 'amber' | 'violet' | 'slate' | 'ocean';
-type AppSection = 'studio' | 'dashboard' | 'projects' | 'designer' | 'patterns' | 'modules' | 'code' | 'settings';
+type AppSection = 'dashboard' | 'builder' | 'studio';
 
 const THEME_OPTIONS: Array<{ id: ThemeId; label: string; swatch: string }> = [
   { id: 'emerald', label: 'Emerald', swatch: '#059669' },
@@ -97,7 +92,7 @@ export default function App() {
     return saved && THEME_OPTIONS.some((t) => t.id === saved) ? saved : 'emerald';
   });
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const [appSection, setAppSection] = useState<AppSection>('studio');
+  const [appSection, setAppSection] = useState<AppSection>('dashboard');
   const [v2Catalog, setV2Catalog] = useState<CatalogComponent[]>([]);
   const [v2Patterns, setV2Patterns] = useState<ArchitecturePattern[]>([]);
   const [v2Projects, setV2Projects] = useState<TerrapsProject[]>([]);
@@ -145,22 +140,9 @@ export default function App() {
     setAuthModalOpen(true);
   };
 
-  // Keep tabs in sync: auto-compile when switching to Generated Code tab
+  // Keep tabs in sync: navigate cleanly between Overview, Visual Builder, and tfvars Studio
   const navigateToSection = async (nextSection: AppSection) => {
     setAppSection(nextSection);
-    if (nextSection === 'code' && activeProject && (compileStale || !compiledResult)) {
-      try {
-        const [comp, val] = await Promise.all([
-          compileV2Project(activeProject.id, activeProject.design),
-          validateV2Project(activeProject.id, activeProject.design),
-        ]);
-        setCompiledResult(comp);
-        setV2Validation(val);
-        setCompileStale(false);
-      } catch {
-        // Handled cleanly in CodePreviewPage
-      }
-    }
   };
   const [sourceMode, setSourceMode] = useState<'local' | 'github'>('local');
   const [localPath, setLocalPath] = useState('');
@@ -1085,18 +1067,13 @@ export default function App() {
         </div>
       </header>
 
-      {/* TerrAPS 2.0 Platform Navigation Strip (Bigger V1-style typography + icons) */}
-      <nav aria-label="Platform sections" className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-sm">
+      {/* TerrAPS 2.0 Streamlined 3-Workspace Navigation */}
+      <nav aria-label="Platform workspaces" className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-sm">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
           {[
-            { id: 'studio', label: 'Generate tfvars', icon: TerminalSquare },
             { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-            { id: 'projects', label: 'Projects', icon: FolderGit2 },
-            { id: 'designer', label: 'Visual Designer', icon: Network },
-            { id: 'patterns', label: 'Cloud Patterns', icon: Blocks },
-            { id: 'modules', label: 'Child Modules', icon: Package },
-            { id: 'code', label: 'Code & Export', icon: Code2 },
-            { id: 'settings', label: 'Preferences', icon: Settings },
+            { id: 'builder', label: 'Visual Builder', icon: Network },
+            { id: 'studio', label: 'tfvars Studio', icon: TerminalSquare },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -1104,7 +1081,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigateToSection(item.id as AppSection)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer ${
                   appSection === item.id
                     ? 'btn-accent shadow-xs'
                     : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -1123,11 +1100,23 @@ export default function App() {
           <DashboardPage
             projects={v2Projects}
             patterns={v2Patterns}
-            onNavigate={(p) => navigateToSection(p as AppSection)}
+            onNavigate={(p) => navigateToSection(p)}
+            onCreateBlankProject={async () => {
+              const created = await createV2Project({
+                name: `azure-infra-${v2Projects.length + 1}`,
+                description: 'Visual Azure Terraform project',
+              });
+              setV2Projects((prev) => [created, ...prev]);
+              setActiveProject(created);
+              setCompiledResult(null);
+              setCompileStale(true);
+              navigateToSection('builder');
+            }}
             onOpenProject={(proj) => {
               setActiveProject(proj);
+              setCompiledResult(null);
               setCompileStale(true);
-              navigateToSection('designer');
+              navigateToSection('builder');
             }}
             onUsePattern={async (pat) => {
               const created = await createV2Project({
@@ -1137,37 +1126,33 @@ export default function App() {
               });
               setV2Projects((prev) => [created, ...prev]);
               setActiveProject(created);
+              setCompiledResult(null);
               setCompileStale(true);
-              navigateToSection('designer');
+              navigateToSection('builder');
             }}
           />
         )}
 
-        {appSection === 'projects' && (
-          <ProjectsPage
+        {appSection === 'builder' && (
+          <ProjectDesignerPage
+            project={activeProject}
             projects={v2Projects}
             patterns={v2Patterns}
+            catalog={v2Catalog}
+            dark={dark}
+            compiled={compiledResult}
+            onSelectProject={(proj) => {
+              setActiveProject(proj);
+              setCompiledResult(null);
+              setCompileStale(true);
+            }}
             onCreateProject={async (payload) => {
               const created = await createV2Project(payload);
               setV2Projects((prev) => [created, ...prev]);
               setActiveProject(created);
+              setCompiledResult(null);
               setCompileStale(true);
-              navigateToSection('designer');
             }}
-            onOpenProject={(proj) => {
-              setActiveProject(proj);
-              setCompileStale(true);
-              navigateToSection('designer');
-            }}
-          />
-        )}
-
-        {appSection === 'designer' && (
-          <ProjectDesignerPage
-            project={activeProject}
-            catalog={v2Catalog}
-            dark={dark}
-            onNavigate={(p) => navigateToSection(p as AppSection)}
             onSaveDesign={async (projectId, design) => {
               const updated = await saveProjectDesign(projectId, design);
               setActiveProject(updated);
@@ -1187,43 +1172,11 @@ export default function App() {
               setCompiledResult(comp);
               setV2Validation(val);
               setCompileStale(false);
-              setAppSection('code');
+              return comp;
             }}
             onEstimateFinops={(projectId, design) => estimateArchitectureFinops(projectId, design)}
-          />
-        )}
-
-        {appSection === 'patterns' && (
-          <ArchitectureLibraryPage
-            patterns={v2Patterns}
-            onUsePattern={async (pat) => {
-              const created = await createV2Project({
-                name: `${pat.id}-project`,
-                description: pat.description,
-                patternId: pat.id,
-              });
-              setV2Projects((prev) => [created, ...prev]);
-              setActiveProject(created);
-              setCompileStale(true);
-              navigateToSection('designer');
-            }}
-          />
-        )}
-
-        {appSection === 'modules' && <ModulesCatalogPage catalog={v2Catalog} />}
-
-        {appSection === 'code' && (
-          <CodePreviewPage
-            project={activeProject}
-            compiled={compiledResult}
-            validation={v2Validation}
-            onNavigate={(p) => navigateToSection(p as AppSection)}
             requireAuth={requireAuth}
           />
-        )}
-
-        {appSection === 'settings' && (
-          <SettingsPage dark={dark} theme={theme} onToggleDark={() => setDark((d) => !d)} />
         )}
 
         {appSection === 'studio' && (

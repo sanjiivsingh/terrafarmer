@@ -155,6 +155,21 @@ describe('TerrAPS 2.0 Compiler, Patterns & ZIP Packager', () => {
     assert.ok(res.files['terraform.tfvars'].includes('platform_3'));
   });
 
+  it('resolves resource_group_key accurately even when RG instances > 1', async () => {
+    const design = {
+      project: { name: 'rg-vnet-link', defaultLocation: 'centralindia', folderStructure: 'flat-root' },
+      components: [
+        { id: 'rg-1', catalogId: 'azure.resource-group', name: 'rg_core', properties: { name: 'rg-core', location: 'centralindia', instances: 2 } },
+        { id: 'vnet-1', catalogId: 'azure.virtual-network', name: 'vnet_core', properties: { name: 'vnet-core', address_space: ['10.0.0.0/16'] } },
+      ],
+      relationships: [{ id: 'r1', source: 'rg-1', target: 'vnet-1', type: 'containment' }],
+    };
+    const res = await compileProject({ design });
+    assert.equal(res.success, true);
+    assert.ok(res.files['terraform.tfvars'].includes('rg_core_1'));
+    assert.ok(res.files['terraform.tfvars'].includes('resource_group_key = "rg_core_1"'));
+  });
+
   it('rejects path traversal in ZIP packager', async () => {
     await assert.rejects(
       () => packageProjectZip('bad', { '../../etc/passwd': 'nope' }),
