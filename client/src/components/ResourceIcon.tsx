@@ -1,28 +1,15 @@
 import React from 'react';
 
 /**
- * Premium TerrAPS (One Point Solutions for Terraform) Concept C — Apex Stack Logo
- * Bottom White foundation, Middle Yellow platform, Top Red apex + Corner Spark
- * Animates sequentially into the final stacked logo on load.
+ * TerraFarmer Brand Logo Image — Stacked Isometric Infra + Growing Sprout
+ * Sow Cloud Infra. Harvest Production Terraform.
  */
 export const StudioLogo: React.FC<{ className?: string }> = ({ className = 'w-12 h-12' }) => (
-  <svg
-    viewBox="0 0 512 512"
-    fill="none"
-    className={`terraps-logo-anim transition-transform duration-300 hover:scale-105 ${className}`}
-    aria-hidden="true"
-  >
-    <rect width="512" height="512" rx="112" fill="#09090B" />
-    <rect x="8" y="8" width="496" height="496" rx="104" stroke="#EF4444" strokeOpacity="0.6" strokeWidth="6" />
-    {/* Layer 1: Crisp White Foundation */}
-    <path d="M96 346L256 266L416 346L256 426L96 346Z" fill="#FFFFFF" className="apex-layer-1" />
-    {/* Layer 2: Electric Yellow Middle Platform */}
-    <path d="M124 256L256 190L388 256L256 322L124 256Z" fill="#FACC15" className="apex-layer-2" />
-    {/* Layer 3: Crimson Red Top Apex */}
-    <path d="M156 168L256 96L356 168L256 218L156 168Z" fill="#EF4444" className="apex-layer-3" />
-    {/* Corner Yellow Spark */}
-    <circle cx="408" cy="108" r="20" fill="#FACC15" className="apex-spark" />
-  </svg>
+  <img
+    src="/terrafarmer-logo.png"
+    alt="TerraFarmer"
+    className={`terraps-logo-anim rounded-2xl object-cover transition-transform duration-300 hover:scale-105 ${className}`}
+  />
 );
 
 /**

@@ -25,6 +25,8 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
   onAuthenticated,
 }) => {
   const btnRef = useRef<HTMLDivElement>(null);
+  const onAuthRef = useRef(onAuthenticated);
+  onAuthRef.current = onAuthenticated;
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
         google?: {
           accounts?: {
             id?: {
-              initialize: (opts: { client_id: string; callback: (resp: { credential: string }) => void }) => void;
+              initialize: (opts: Record<string, unknown>) => void;
               renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
             };
           };
@@ -44,9 +46,14 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
 
       g.accounts.id.initialize({
         client_id: clientId,
-        callback: async (resp: { credential: string }) => {
+        ux_mode: 'popup',
+        use_fedcm_for_prompt: false,
+        callback: async (resp: { credential?: string }) => {
           setError('');
           try {
+            if (!resp?.credential) {
+              throw new Error('Google did not return a credential token.');
+            }
             const res = await fetch('/api/auth/google', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -54,7 +61,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Authentication failed');
-            onAuthenticated(data.user);
+            onAuthRef.current(data.user);
           } catch (e) {
             setError(e instanceof Error ? e.message : 'Google Sign-In failed');
           }
@@ -78,7 +85,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
       }, 250);
       return () => clearInterval(timer);
     }
-  }, [open, clientId, onAuthenticated]);
+  }, [open, clientId]);
 
   if (!open) return null;
 
@@ -100,7 +107,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
             <Lock className="w-3.5 h-3.5" /> Sign In Required for Export
           </div>
           <h2 className="text-2xl font-black tracking-tight text-zinc-900 dark:text-white">
-            Continue to Terr<span className="text-red-500">APS</span>
+            Continue to Terra<span className="text-emerald-600 dark:text-emerald-400">Farmer</span>
           </h2>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5">{reason}</p>
         </div>

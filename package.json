@@ -1,7 +1,7 @@
 {
-  "name": "terraps",
-  "version": "1.1.0",
-  "description": "TerrAPS — One Point Solutions for Terraform (Universal terraform.tfvars, backend.tf & provider.tf Studio)",
+  "name": "terrafarmer",
+  "version": "2.0.0",
+  "description": "TerraFarmer — Sow Cloud Infra. Harvest Production Terraform. (One Point Solutions)",
   "type": "module",
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",

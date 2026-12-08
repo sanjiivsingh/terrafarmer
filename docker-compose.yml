@@ -1,8 +1,8 @@
 services:
-  terraps:
+  terrafarmer:
     build: .
-    image: sanjiivsingh/terraps:1.1.0
-    container_name: terraps.oneps.in
+    image: sanjiivsingh/terrafarmer:2.0.0
+    container_name: terrafarmer.oneps.in
     restart: unless-stopped
     dns:
       - 1.1.1.1

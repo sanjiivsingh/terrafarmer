@@ -937,14 +937,14 @@ export default function App() {
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
-                    Terr<span className="text-accent">APS</span>
+                    Terra<span className="text-accent">Farmer</span>
                   </h1>
                   <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/90 text-zinc-950">
                     One Point Solutions
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Terraform Variables, Backend &amp; Provider Studio
+                  Sow Cloud Infra · Harvest Production Terraform
                 </p>
               </div>
             </button>
@@ -2298,7 +2298,7 @@ export default function App() {
         >
           Sanjeev Singh
         </a>{' '}
-        · <span className="font-semibold text-zinc-700 dark:text-zinc-200">TerrAPS</span> (One Point Solutions for Terraform) · MIT License
+        · <span className="font-semibold text-zinc-700 dark:text-zinc-200">TerraFarmer</span> (One Point Solutions for Terraform) · MIT License
       </footer>
     </div>
   );

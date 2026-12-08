@@ -26,6 +26,10 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 
 app.use(cors());
+app.use((_req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
 app.use(express.json({ limit: '5mb' }));
 
 // In-memory registry of scanned sources (sourceId -> { rootPath, mode, repoUrl })

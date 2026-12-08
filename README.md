@@ -1,17 +1,17 @@
 <div align="center">
 
-# TerrAPS 2.0
+# TerraFarmer
 
-**One Point Solutions for Terraform — Visual Azure Infrastructure Designer, `for_each` Module Compiler & `terraform.tfvars` Studio**
+**Sow Cloud Infra. Harvest Production Terraform. — Visual Azure Designer, `for_each` Module Compiler & `terraform.tfvars` Studio**
 
-[![Live](https://img.shields.io/badge/Live-terraps.oneps.in-059669?style=flat-square)](https://terraps.oneps.in/)
+[![Live](https://img.shields.io/badge/Live-terrafarmer.oneps.in-059669?style=flat-square)](https://terrafarmer.oneps.in/)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-09090B?style=flat-square&logo=nodedotjs&logoColor=10B981)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-0284C7?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-0F172A?style=flat-square&logo=tailwindcss&logoColor=38BDF8)](https://tailwindcss.com/)
 [![Terraform HCL2](https://img.shields.io/badge/HCL2-@cdktf%2Fhcl2json-7C3AED?style=flat-square&logo=terraform&logoColor=white)](https://www.terraform.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-09090B?style=flat-square)](./LICENSE)
 
-![TerrAPS Preview](./docs/terraps-preview.png)
+![TerraFarmer Preview](./docs/terrafarmer-preview.png)
 
 </div>
 

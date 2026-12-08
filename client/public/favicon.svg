@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#09090B"/>
-  <rect x="8" y="8" width="496" height="496" rx="104" stroke="#EF4444" stroke-opacity="0.65" stroke-width="6"/>
-  <path d="M96 346L256 266L416 346L256 426L96 346Z" fill="#FFFFFF"/>
-  <path d="M124 256L256 190L388 256L256 322L124 256Z" fill="#FACC15"/>
-  <path d="M156 168L256 96L356 168L256 218L156 168Z" fill="#EF4444"/>
-  <circle cx="408" cy="108" r="20" fill="#FACC15"/>
+  <rect width="512" height="512" rx="112" fill="#09090B" />
+  <rect x="10" y="10" width="492" height="492" rx="102" stroke="#10B981" stroke-opacity="0.55" stroke-width="8" />
+  <path d="M96 356L256 276L416 356L256 436L96 356Z" fill="#FFFFFF" />
+  <path d="M128 272L256 208L384 272L256 336L128 272Z" fill="#F59E0B" />
+  <path d="M160 192L256 144L352 192L256 240L160 192Z" fill="#10B981" />
+  <path d="M256 156V96" stroke="#34D399" stroke-width="18" stroke-linecap="round" />
+  <path d="M256 122C256 92 288 74 316 80C312 110 284 126 256 122Z" fill="#34D399" />
+  <path d="M256 132C256 106 226 90 202 96C206 122 230 136 256 132Z" fill="#EF4444" />
 </svg>

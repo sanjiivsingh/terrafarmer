@@ -36,12 +36,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         />
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
-              Zero HCL Syntax Needed
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase tracking-wider mb-3">
+              TerraFarmer · Zero HCL Syntax Needed
             </div>
             <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-zinc-900 dark:text-white leading-[1.12]">
-              Draw Cloud Infra.{' '}
-              <span className="text-brand-gradient block mt-1">Export Production Terraform.</span>
+              Sow Cloud Infra.{' '}
+              <span className="text-brand-gradient block mt-1">Harvest Production Terraform.</span>
             </h2>
             <p className="text-base text-zinc-600 dark:text-zinc-300 mt-3 leading-relaxed">
               Drop Azure resources, toggle NIC / Public IP / Private DNS / Firewall bundles, and export clean <code className="font-mono text-sm px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">for_each</code> modules + <code className="font-mono text-sm px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">terraform.tfvars</code>.
